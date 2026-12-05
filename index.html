@@ -155,9 +155,47 @@ body.touch #touch{display:flex}
 #knob{width:56px;height:56px;border-radius:50%;background:var(--ai);position:absolute;left:37px;top:37px}
 .tb{display:flex;gap:14px}
 .tb button{width:84px;height:84px;border-radius:50%;padding:0;font-size:15px;touch-action:none}
+#tView{min-height:38px;font-size:13px;padding:4px 10px}
+/* スマホ共通：メニューは画面いっぱいに出す */
+body.touch .ov{position:fixed;z-index:30}
+/* スマホ縦向き：余白をけずって厨房を横いっぱいに */
+body.portrait .noren{padding:6px 10px 10px}
+body.portrait .noren h1{font-size:17px}
+body.portrait .pill{font-size:15px;padding:2px 10px}
+body.portrait .wrap{padding:14px 4px 6px}
+body.portrait #orders{min-height:70px;gap:6px;margin-bottom:6px}
+body.portrait .ord{flex-basis:118px;padding:4px 6px}
+body.portrait .ord b{font-size:13px}
+body.portrait .chip{font-size:10px;padding:0 4px}
+body.portrait .stage{border-radius:8px;box-shadow:0 0 0 3px var(--ai)}
+body.portrait #touch{padding:8px 12px 18px}
+/* スマホ横向き：上は細く、厨房は高さいっぱい、操作は左右に重ねる */
+@media (orientation:landscape) and (max-height:540px){
+  body.touch .noren{padding:2px 10px;flex-wrap:nowrap}
+  body.touch .noren::after{display:none}
+  body.touch .noren h1{font-size:15px}
+  body.touch .pill{font-size:14px;padding:1px 10px}
+  body.touch .wrap{max-width:none;padding:4px 4px 0}
+  /* 注文札は左の空きに縦に並べる（ジョイスティックの上） */
+  body.touch #orders{position:fixed;left:6px;top:34px;width:120px;min-height:0;max-height:calc(100dvh - 170px);flex-direction:column;gap:4px;margin:0;overflow-x:hidden;overflow-y:auto;z-index:5}
+  body.touch .ord{flex:none;padding:2px 6px;border-width:1px}
+  body.touch .ord b{font-size:12px}
+  body.touch .ord small,body.touch .chips{display:none}
+  body.touch .bar{height:4px;margin-top:2px}
+  body.touch .empty{font-size:11px}
+  body.touch .stage{width:fit-content;max-width:100%;margin:0 auto;border-radius:8px;box-shadow:0 0 0 3px var(--ai)}
+  body.touch canvas{width:auto;max-width:none;height:min(calc(100dvh - 44px),calc((100vw - 270px) * .6))}
+  body.touch #touch{position:fixed;left:0;right:0;bottom:0;padding:0 10px 10px;pointer-events:none;z-index:10}
+  body.touch #touch>*{pointer-events:auto}
+  body.touch #joy{width:120px;height:120px;background:#1f355055}
+  body.touch #knob{left:32px;top:32px}
+  body.touch .tb{flex-direction:column-reverse;gap:10px}
+  body.touch .tb button{width:72px;height:72px;opacity:.92}
+}
 </style>
 <div id="touch">
   <div id="joy"><div id="knob"></div></div>
+  <button id="tView" class="alt" hidden>全体を見る</button>
   <div class="tb"><button id="tChop" class="alt">きる</button><button id="tPick">持つ<br>置く</button></div>
 </div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -575,8 +613,46 @@ function drawPlayer(p){
   if(p.hold&&p.dy>=0)drawItem(p.hold,hx,hy+4,34);
   g.fillStyle=p.color;g.font='800 12px sans-serif';g.textAlign='center';g.fillText(online?p.name:(p.slot+1)+'P',x,y-34+b);
 }
+/* スマホ縦向きは、自分のまわり9列だけを大きく映して横にスクロールする（「全体」ボタンで切りかえ） */
+const VIEW={cols:COLS,cam:0,full:false};
+function camTarget(){
+  const p=online?local:players[0];if(!p)return(COLS-VIEW.cols)/2;
+  return Math.max(0,Math.min(COLS-VIEW.cols,p.x-VIEW.cols/2));
+}
+function layoutView(){
+  const portrait=document.body.classList.contains('touch')&&innerHeight>innerWidth;
+  document.body.classList.toggle('portrait',portrait);
+  const zoom=portrait&&!VIEW.full&&!(mode===2&&!online);
+  const cols=zoom?9:COLS;
+  if(cols!==VIEW.cols){VIEW.cols=cols;cv.width=cols*TS;VIEW.cam=camTarget()}
+  $('tView').textContent=zoom?'全体を見る':'ズーム';
+  $('tView').hidden=!portrait||(mode===2&&!online);
+}
+addEventListener('resize',layoutView);addEventListener('orientationchange',()=>setTimeout(layoutView,200));
 function draw(){
+  layoutView();
   g.clearRect(0,0,cv.width,cv.height);
+  const zoom=VIEW.cols<COLS;
+  if(zoom){VIEW.cam+=(camTarget()-VIEW.cam)*.18;g.save();g.translate(-Math.round(VIEW.cam*TS),0)}else VIEW.cam=0;
+  drawWorld();
+  if(zoom){g.restore();drawEdgeMarks()}
+  if(flash>0){g.fillStyle=`rgba(255,213,74,${flash})`;g.fillRect(0,0,cv.width,cv.height)}
+  if(state==='play'&&ready>0){g.fillStyle='#0007';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#fff';g.font=`800 ${zoom?44:64}px "M PLUS Rounded 1c",sans-serif`;g.textAlign='center';g.fillText(ready>.5?'いらっしゃいませ！':'スタート！',cv.width/2,cv.height/2+20)}
+}
+// 画面の外の機械ができあがった・こげそうなときは、端に矢印を出す
+function drawEdgeMarks(){
+  const lim={R:BURN,Y:SOGGY,F:FBURN};
+  grid.forEach((row,r)=>row.forEach((c,ci)=>{
+    if(!COOKER[c.t]||(c.st!=='done'&&c.st!=='burnt'))return;
+    const x=ci+.5-VIEW.cam;if(x>.3&&x<VIEW.cols-.3)return;
+    const left=x<=.3,danger=c.st==='burnt'||c.tm>lim[c.t]*D().burn-6;
+    if(danger&&Math.floor(belt*4)%2)return;
+    const px=left?22:cv.width-22,py=(r+.5)*TS;
+    g.fillStyle=danger?'#d6402f':'#3a9a4a';g.beginPath();g.arc(px,py,18,0,7);g.fill();
+    g.fillStyle='#fff';g.font='800 20px "M PLUS Rounded 1c",sans-serif';g.textAlign='center';g.fillText(left?'◀':'▶',px,py+7);
+  }));
+}
+function drawWorld(){
   for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)drawTile(c,r,grid[r][c]);
   g.fillStyle='#1f3550';g.font='800 13px "M PLUS Rounded 1c",sans-serif';g.textAlign='center';
   g.fillStyle='#ffd54a';g.fillText('特急レーン ➡',4*TS,8*TS+14);
@@ -584,8 +660,6 @@ function draw(){
   g.fillText('にぎり・軍艦',2.6*TS,6.9*TS);g.fillText('麺場・デザート',7.3*TS,6.9*TS);g.fillText('ホット',12.5*TS,2.6*TS);g.fillText('（揚場）',12.5*TS,3.0*TS);
   if(state==='play'||state==='pause')for(const p of (online?players.filter(q=>q.slot===me):players)){const tg=target(p);if(tg){g.strokeStyle=p.color;g.lineWidth=4;g.setLineDash([8,6]);g.strokeRect(tg.c*TS+3,tg.r*TS+3,TS-6,TS-6);g.setLineDash([])}}
   [...players].sort((a,b)=>a.y-b.y).forEach(drawPlayer);
-  if(flash>0){g.fillStyle=`rgba(255,213,74,${flash})`;g.fillRect(0,0,cv.width,cv.height)}
-  if(state==='play'&&ready>0){g.fillStyle='#0007';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#fff';g.font='800 64px "M PLUS Rounded 1c",sans-serif';g.textAlign='center';g.fillText(ready>.5?'いらっしゃいませ！':'スタート！',cv.width/2,cv.height/2+20)}
 }
 
 /* ---------- HUD ---------- */
@@ -889,6 +963,7 @@ function jmove(e){const r=joy.getBoundingClientRect(),dx=e.clientX-r.left-65,dy=
 joy.addEventListener('pointerdown',e=>{jid=e.pointerId;joy.setPointerCapture(jid);jmove(e)});
 joy.addEventListener('pointermove',e=>{if(e.pointerId===jid)jmove(e)});
 const jend=()=>{jid=null;touch.x=touch.y=0;knob.style.transform=''};joy.addEventListener('pointerup',jend);joy.addEventListener('pointercancel',jend);
+$('tView').onclick=()=>{VIEW.full=!VIEW.full;layoutView()};
 $('tPick').addEventListener('pointerdown',e=>{e.preventDefault();touch.pick=true});
 const tc=$('tChop');tc.addEventListener('pointerdown',e=>{e.preventDefault();touch.chop=true});
 ['pointerup','pointerleave','pointercancel'].forEach(ev=>tc.addEventListener(ev,()=>touch.chop=false));
