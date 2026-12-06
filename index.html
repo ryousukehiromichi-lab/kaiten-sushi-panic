@@ -121,6 +121,7 @@ ol.podium li.gap{justify-content:center;opacity:.6;padding:0}
         <div><strong>🍤</strong>ホット：奥の揚場でフライヤーへ。放っておくとこげる！</div>
       </div>
       <div class="row"><span class="field">むずかしさ</span><div class="diff" id="dTitle"></div></div>
+      <p id="tBest" class="rkTitle" hidden></p>
       <label class="field">なまえ<input id="tName" maxlength="10" placeholder="すし職人" autocomplete="off"></label>
       <div class="btns"><button id="b1">ひとりで遊ぶ</button><button id="b2" class="alt">ふたりで協力</button><button id="b4">オンライン（最大4人）</button><button id="bRank" class="alt">🏆 ランキング</button></div>
       <p class="keys">1P：<kbd>WASD</kbd>移動 <kbd>Space</kbd>持つ/置く <kbd>F</kbd>長押しで切る　2P：<kbd>矢印</kbd>移動 <kbd>Enter</kbd>持つ/置く <kbd>右Shift</kbd>切る<br><kbd>Esc</kbd>一時停止　スマホは画面下のボタンで操作</p>
@@ -134,6 +135,7 @@ ol.podium li.gap{justify-content:center;opacity:.6;padding:0}
       <p id="newRec" class="newrec"></p>
       <p id="resRankTitle" class="rkTitle"></p>
       <ol id="resRank" class="rl big podium"></ol>
+      <p id="resBest" class="rkTitle"></p>
       <div class="btns"><button id="again">もう一度</button><button id="toTitle" class="alt">タイトルへ</button></div>
     </div>
     <div class="ov" id="net" hidden>
@@ -157,13 +159,14 @@ ol.podium li.gap{justify-content:center;opacity:.6;padding:0}
     </div>
     <div class="ov" id="rank" hidden>
       <h2>🏆 ランキング</h2>
+      <div class="diff" id="rView" hidden><button data-v="day">今日のみんな</button><button data-v="all">歴代のみんな</button><button data-v="local">この端末</button></div>
       <div class="diff" id="dRank"></div>
       <div class="rk">
         <section><h3>ひとり</h3><ol class="rl" id="rk1"></ol></section>
         <section><h3>ふたり</h3><ol class="rl" id="rk2"></ol></section>
         <section><h3>オンライン</h3><ol class="rl" id="rko"></ol></section>
       </div>
-      <p class="keys">記録はこの端末（ブラウザ）の中だけに保存されます</p>
+      <p class="keys" id="rNote">記録はこの端末（ブラウザ）の中だけに保存されます</p>
       <button id="rBack" class="alt">もどる</button>
     </div>
   </div>
@@ -282,7 +285,7 @@ const keys=new Set(),pressed=new Set();
 const touch={x:0,y:0,chop:false,pick:false};
 
 const keyOf=a=>[...a].sort().join('+');
-const clean=s=>String(s==null?'':s).replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁯]/g,'').trim().slice(0,10)||'職人';
+const clean=(s,n=10)=>String(s==null?'':s).replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁯]/g,'').trim().slice(0,n)||'職人';
 function ing(n){return{kind:'ing',name:n,cut:false,prog:0}}
 function mk(slot){const s=SPAWN[slot];return{slot,x:s[0],y:s[1],tx:s[0],ty:s[1],dx:0,dy:1,hold:null,color:PCOL[slot],chop:false,ca:0,bob:0,name:'',remote:false,peer:null,lastP:0}}
 
@@ -732,7 +735,7 @@ function renderDiff(){
     [...box.children].forEach((b,i)=>{b.classList.toggle('on',i===cur);b.setAttribute('aria-pressed',i===cur);b.disabled=lock})
   }
 }
-$('dTitle').onclick=e=>{const d=e.target.dataset&&e.target.dataset.d;if(d==null)return;prefDiff=diff=+d;try{localStorage.setItem('sushiDiff',prefDiff)}catch(e){}renderDiff()};
+$('dTitle').onclick=e=>{const d=e.target.dataset&&e.target.dataset.d;if(d==null)return;prefDiff=diff=+d;try{localStorage.setItem('sushiDiff',prefDiff)}catch(e){}renderDiff();showTitleBest()};
 $('dLobby').onclick=e=>{const d=e.target.dataset&&e.target.dataset.d;if(d==null||online!=='host'||state!=='lobby')return;diff=prefDiff=+d;try{localStorage.setItem('sushiDiff',prefDiff)}catch(e){}renderDiff()};
 
 /* ---------- ランキング（この端末に保存。むずかしさ×遊び方ごとに上位10件） ---------- */
@@ -765,11 +768,47 @@ function podium(ol,list,pos,sc){
   if(pos>=3||pos<0){const gap=document.createElement('li');gap.className='gap';gap.textContent='⋯';ol.append(gap);
     if(pos>=3)row(pos+1,list[pos],true);else{const li=document.createElement('li');li.className='hi';li.textContent=`今回 ${sc}枚（ランク外）`;ol.append(li)}}
 }
-function showRank(){
-  renderDiff();const all=loadRank();
-  for(const c of ['1','2','o'])fillRank($('rk'+c),Array.isArray(all[rankDiff+'-'+c])?all[rankDiff+'-'+c]:[],-1,10);
-  show('rank');
+/* ---------- みんなのランキング（Supabase）。URL とキーが空なら、この端末の記録だけで動く ---------- */
+// 公開用キー（publishable / anon）。だれに見られても大丈夫な種類のキー。書きかえ・削除はできない設定にしてある
+const SB_URL='',SB_KEY='';
+const GLOBAL=!!(SB_URL&&SB_KEY);
+const jstDay=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
+const CATN={'1':'ひとり','2':'ふたり','o':'オンライン'};
+function sbHead(){const h={apikey:SB_KEY,'Content-Type':'application/json'};if(SB_KEY.startsWith('eyJ'))h.Authorization='Bearer '+SB_KEY;return h}
+async function sbFetch(path,opt={}){
+  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),8000);
+  try{const r=await fetch(SB_URL.replace(/\/$/,'')+'/rest/v1/scores'+path,{...opt,headers:{...sbHead(),...(opt.headers||{})},signal:ctl.signal});if(!r.ok)throw new Error('http '+r.status);return r.status===204?null:r.json()}
+  finally{clearTimeout(tm)}
 }
+// d むずかしさ / cat 遊び方（null ならぜんぶ） / day 日付（null なら歴代）
+function sbTop(d,cat,day,limit){
+  return sbFetch(`?select=id,name,score&diff=eq.${d|0}${cat?`&cat=eq.${encodeURIComponent(cat)}`:''}${day?`&day=eq.${day}`:''}&order=score.desc,created_at.asc&limit=${limit|0}`)
+    .then(a=>(Array.isArray(a)?a:[]).map(e=>({id:e.id,n:clean(e.name,24),s:+e.score||0})));
+}
+function sbAdd(e){return sbFetch('?select=id',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(e)}).then(a=>a&&a[0]&&a[0].id)}
+
+// タイトル画面：選んでいるむずかしさの「歴代最高」と「今日のトップ」
+let tBestSeq=0;
+function showTitleBest(){
+  if(!GLOBAL)return;const my=++tBestSeq,d=prefDiff;$('tBest').hidden=false;
+  Promise.all([sbTop(d,null,null,1),sbTop(d,null,jstDay(),1)]).then(([a,t])=>{
+    if(my!==tBestSeq)return;
+    $('tBest').textContent=`👑 歴代最高（${DIFF[d].name}）：${a[0]?`${a[0].n} ${a[0].s}枚`:'まだなし'}　／　今日のトップ：${t[0]?`${t[0].n} ${t[0].s}枚`:'まだなし'}`;
+  }).catch(()=>{if(my===tBestSeq)$('tBest').textContent='みんなのランキングを読み込めませんでした'});
+}
+
+let rankView=GLOBAL?'day':'local',rankSeq=0;
+function showRank(){
+  renderDiff();$('rView').hidden=!GLOBAL;
+  [...$('rView').children].forEach(b=>b.classList.toggle('on',b.dataset.v===rankView));
+  $('rNote').textContent=rankView==='local'?'この端末（ブラウザ）の中だけの記録です':rankView==='day'?`今日（${jstDay()}・日本時間）のみんなの記録`:'これまでのみんなの記録';
+  show('rank');
+  if(rankView==='local'){const all=loadRank();for(const c of ['1','2','o'])fillRank($('rk'+c),Array.isArray(all[rankDiff+'-'+c])?all[rankDiff+'-'+c]:[],-1,10);return}
+  const my=++rankSeq,day=rankView==='day'?jstDay():null;
+  for(const c of ['1','2','o']){const ol=$('rk'+c);ol.textContent='';const li=document.createElement('li');li.textContent='読み込み中…';ol.append(li);
+    sbTop(rankDiff,c,day,10).then(l=>{if(my===rankSeq)fillRank(ol,l,-1,10)}).catch(()=>{if(my===rankSeq){ol.textContent='';const e=document.createElement('li');e.textContent='読み込めませんでした';ol.append(e)}})}
+}
+$('rView').onclick=e=>{const v=e.target.dataset&&e.target.dataset.v;if(!v)return;rankView=v;showRank()};
 $('dRank').onclick=e=>{const d=e.target.dataset&&e.target.dataset.d;if(d==null)return;rankDiff=+d;showRank()};
 $('bRank').onclick=()=>{rankDiff=prefDiff;showRank()};
 $('rBack').onclick=()=>show('title');
@@ -782,22 +821,46 @@ function showResult(){
   // 人数が多いほど注文が多く来るので、星の基準も人数に合わせて上げる
   const f=1+.3*(Math.max(1,players.length)-1),st=score>=360*f?3:score>=220*f?2:score>=100*f?1:0;
   const cat=online?'o':String(mode);
-  const who=online?names.filter(Boolean).map(clean).join('・').slice(0,24):clean($('tName').value);
+  const who=online?names.filter(Boolean).map(x=>clean(x)).join('・').slice(0,24):clean($('tName').value);
   const r=addRank(cat,{n:who||'職人',s:score,dl:delivered,t:Date.now()});
   $('stars').textContent='★'.repeat(st)+'☆'.repeat(3-st);
-  const catName={'1':'ひとり','2':'ふたり','o':'オンライン'}[cat];
+  const catName=CATN[cat];
   $('resDiff').textContent=`売上（${D().name}・${catName}）`;$('resScore').textContent=score;
   $('resText').textContent=`おとどけ ${delivered} 皿 / 帰ったお客さん ${failed} 人`;
-  $('newRec').textContent=r.pos===0?'🎉 新記録！':r.pos>0?`ランキング ${r.pos+1}位に入りました！`:'';
-  $('resRankTitle').textContent=`🏆 ランキング 上位3位（${D().name}・${catName}）`;
-  podium($('resRank'),r.list,r.pos,score);
+  const localMsg=r.pos===0?'この端末の自己ベスト！':r.pos>0?`この端末で${r.pos+1}位`:'';
+  if(!GLOBAL){
+    $('newRec').textContent=r.pos===0?'🎉 新記録！':r.pos>0?`ランキング ${r.pos+1}位に入りました！`:'';
+    $('resRankTitle').textContent=`🏆 ランキング 上位3位（${D().name}・${catName}）`;
+    podium($('resRank'),r.list,r.pos,score);$('resBest').textContent='';
+  }else showGlobalResult(cat,catName,who||'職人',localMsg);
   $('again').hidden=online==='client';
   $('again').textContent=online==='host'?'もう一度（全員）':'もう一度';
   $('toTitle').textContent=online==='host'?'ロビーへ':online==='client'?'退出':'タイトルへ';
   show('result');sfx.done();
 }
+// 結果画面：今日のみんなの上位3位と、歴代最高記録。オンラインは店長だけが送る（同じ記録が重ならないように）
+let resSeq=0;
+function showGlobalResult(cat,catName,who,localMsg){
+  const my=++resSeq,d=diff,sc=score,dl=delivered,day=jstDay();
+  $('newRec').textContent=localMsg;
+  $('resRankTitle').textContent=`🌏 今日のみんなのランキング 上位3位（${D().name}・${catName}）`;
+  const ol=$('resRank');ol.textContent='';const li=document.createElement('li');li.className='gap';li.textContent='読み込み中…';ol.append(li);
+  $('resBest').textContent='';
+  const send=sc>0&&online!=='client'?sbAdd({name:who.slice(0,24),score:sc,diff:d,cat,delivered:Math.min(300,dl)}).catch(()=>null):Promise.resolve(null);
+  const wait=online==='client'?new Promise(r=>setTimeout(r,2000)):Promise.resolve();
+  Promise.all([send,wait]).then(([id])=>Promise.all([id,sbTop(d,cat,day,50),sbTop(d,cat,null,1)])).then(([id,list,best])=>{
+    if(my!==resSeq)return;
+    // 自分の記録：送った人は id で、オンラインの参加者は名前と点数で探す
+    let pos=id?list.findIndex(e=>e.id===id):-1;
+    if(pos<0&&sc>0)pos=list.findIndex(e=>e.n===clean(who,24)&&e.s===sc);
+    const top=best[0],isBest=!!(top&&pos>=0&&list[pos].id===top.id);
+    $('newRec').textContent=isBest?'👑 歴代最高記録を更新！':pos===0?'🎉 今日の1位！':pos>0?`今日の${pos+1}位！`:localMsg;
+    podium(ol,list,pos,sc);
+    $('resBest').textContent=top?`👑 歴代最高記録：${top.n} ${top.s}枚`:'';
+  }).catch(()=>{if(my!==resSeq)return;ol.textContent='';const e=document.createElement('li');e.className='gap';e.textContent='みんなのランキングを読み込めませんでした';ol.append(e)});
+}
 function end(){state='result';showResult()}
-function toTitle(){state='title';mode=1;diff=prefDiff;init();show('title');renderDiff();lastOrdersKey='x'}
+function toTitle(){state='title';mode=1;diff=prefDiff;init();show('title');renderDiff();showTitleBest();lastOrdersKey='x'}
 $('b1').onclick=()=>start(1);$('b2').onclick=()=>start(2);
 $('again').onclick=()=>{if(online==='host')hostRound();else if(!online)start(mode)};
 $('toTitle').onclick=()=>{if(online==='host'){state='lobby';initWorld();for(const p of players){const s=SPAWN[p.slot];p.x=s[0];p.y=s[1];p.hold=null}refreshLobby();show('lobby')}else if(online==='client')leaveOnline('');else toTitle()};
@@ -938,7 +1001,7 @@ function onPeersClient(ch){
 }
 function applySnap(s){
   if(typeof s!=='object')return;
-  slotPeers=Array.isArray(s.sp)?s.sp.slice(0,4):[];names=(Array.isArray(s.nm)?s.nm:[]).slice(0,4).map(clean);
+  slotPeers=Array.isArray(s.sp)?s.sp.slice(0,4):[];names=(Array.isArray(s.nm)?s.nm:[]).slice(0,4).map(x=>clean(x));
   me=slotPeers.indexOf(myPeer);
   {const d=s.df|0;if(d>=0&&d<DIFF.length&&d!==diff){diff=d;renderDiff()}}
   score=+s.sc||0;timeLeft=+s.t||0;ready=+s.rd||0;delivered=+s.dl||0;failed=+s.fl||0;
@@ -1033,7 +1096,7 @@ const tc=$('tChop');tc.addEventListener('pointerdown',e=>{e.preventDefault();tou
 ['pointerup','pointerleave','pointercancel'].forEach(ev=>tc.addEventListener(ev,()=>touch.chop=false));
 
 /* ---------- ループ ---------- */
-init();renderDiff();let last=performance.now();
+init();renderDiff();showTitleBest();let last=performance.now();
 function step(dt){if(online==='client')clientStep(dt);else if(state==='play')update(dt);else belt+=dt}
 function push(now){if(online==='host'&&nr&&now-lastPush>80){lastPush=now;nr.presence({r:'h',n:names[0],s:snap()}).catch(()=>{})}}
 function loop(now){
