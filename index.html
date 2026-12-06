@@ -36,6 +36,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "M PLUS Rounde
 .ord small{display:block;font-size:11px;font-weight:800;color:var(--red);line-height:1.2}
 .chips{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0 6px}
 .chip{font-size:12px;padding:1px 6px;border-radius:6px;color:#fff}
+.ord.multi{flex-basis:200px;border-color:var(--red);border-width:3px}
+.ord.multi .line{border-top:1px dashed #0003;padding-top:2px}
+.ord.multi .line:first-of-type{border-top:0}
+.ord.multi .line.ok b{color:#3a9a4a}
+.ord.multi .chips{margin:2px 0 3px}
 .bar{height:6px;background:#0002;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:#3a9a4a}
 .empty{opacity:.6;align-self:center;font-size:14px}
 .stage{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 10px 0 #0002,0 0 0 6px var(--ai)}
@@ -80,6 +85,19 @@ ol.rl li span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 ol.rl li em{font-style:normal;font-weight:800}
 ol.rl li.hi{background:#ffd54a;color:#1f3550}
 ol.rl.big{font-size:16px;min-width:260px;background:#ffffff14;border-radius:10px;padding:6px}
+#result{gap:4px;justify-content:safe center}
+#result h2{font-size:clamp(24px,4vw,36px)}
+#result .stars{font-size:32px;line-height:1.1}
+#result p{font-size:14px}
+ol.podium li{font-size:16px!important;padding:2px 10px!important}
+.resScore{display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.resScore small{font-size:14px;font-weight:800;opacity:.85}
+.resScore span{font-size:22px;font-weight:800}
+.resScore b{font-size:clamp(44px,8vw,60px);color:#fff}
+.rkTitle{font-weight:800;font-size:15px!important;opacity:.9}
+ol.podium li{font-size:18px;padding:4px 10px}
+ol.podium li b{width:1.8em;font-size:22px}
+ol.podium li.gap{justify-content:center;opacity:.6;padding:0}
 .newrec{font-size:22px;font-weight:800;color:#ffd54a;min-height:1.3em;margin:0}
 @media(max-width:600px){.rk{grid-template-columns:1fr}}
 @media(max-width:600px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.ov p{font-size:13px}}
@@ -111,9 +129,11 @@ ol.rl.big{font-size:16px;min-width:260px;background:#ffffff14;border-radius:10px
     <div class="ov" id="result" hidden>
       <h2>営業終了！</h2>
       <div class="stars" id="stars">★★★</div>
+      <div class="resScore"><small id="resDiff"></small><span><b id="resScore">0</b> 枚</span></div>
       <p id="resText"></p>
       <p id="newRec" class="newrec"></p>
-      <ol id="resRank" class="rl big"></ol>
+      <p id="resRankTitle" class="rkTitle"></p>
+      <ol id="resRank" class="rl big podium"></ol>
       <div class="btns"><button id="again">もう一度</button><button id="toTitle" class="alt">タイトルへ</button></div>
     </div>
     <div class="ov" id="net" hidden>
@@ -240,10 +260,11 @@ const COOKER={R:1,Y:1,F:1};
 /* むずかしさ。かんたん＝これまでのバランス。
    ot 注文の待ち時間 / sp 注文が来る間隔 / add 同時に並ぶ注文の上限＋ / at メニューが増えるまでの時間 / burn こげ・のび・かぴかぴまでの時間 / pen 帰られたときの減点 */
 const DIFF=[
-  {name:'かんたん',  ot:1,  sp:1,  add:0,at:1,  burn:1,  pen:10},
-  {name:'ふつう',    ot:.8, sp:.8, add:1,at:.7, burn:.85,pen:10},
-  {name:'むずかしい',ot:.65,sp:.65,add:1,at:.5, burn:.7, pen:15},
-  {name:'鬼',        ot:.5, sp:.5, add:2,at:.3, burn:.6, pen:20}];
+  {name:'かんたん',  ot:1,  sp:1,  add:0,at:1,  burn:1,  pen:10,multi:0,  most:1},
+  {name:'ふつう',    ot:.8, sp:.8, add:1,at:.7, burn:.85,pen:10,multi:.2, most:2},
+  {name:'むずかしい',ot:.65,sp:.65,add:1,at:.5, burn:.7, pen:15,multi:.35,most:3},
+  {name:'鬼',        ot:.5, sp:.5, add:2,at:.3, burn:.6, pen:20,multi:.5, most:3}];
+// multi 1人で何品もまとめて頼むお客さんの割合 / most 1人が頼む最大の品数
 const SPAWN=[[3.5,5.5],[7.5,5.5],[12.5,4.5],[5.5,1.5]];
 const PCOL=['#2f6fd6','#d6402f','#2f9a4a','#d9a21a'];
 const L2N={t:'tuna',s:'salmon',n:'nori',r:'rice',b:'burnt',i:'ikura',g:'negitoro',m:'ramen',u:'udon',y:'shoyu',d:'dashi',p:'pudding',k:'karaage',e:'ebi',o:'potato',w:'soggy'};
@@ -370,11 +391,21 @@ function interact(p){
 }
 function deliver(p){
   const pl=p.hold;if(!pl.items.length){fx('',pl.kind==='bowl'?'丼がからっぽだよ':'お皿がからっぽだよ');return}
-  const id=matchRecipe(pl);const idx=id?orders.findIndex(o=>o.id===id):-1;
-  if(idx<0){fx('bad',id?'その注文は入ってないよ':'まだ完成してないよ');return}
-  const o=orders[idx],r=RECIPES[id],tip=Math.round(r.price*.6*o.t/o.max);
-  score+=r.price+tip;delivered++;orders.splice(idx,1);p.hold=null;fx('ok',`${r.name} おとどけ！ +${r.price+tip}`,true);
+  const id=matchRecipe(pl);
+  // 同じ品を待っているお客さんが何人かいたら、いちばん急いでいる人へ
+  let o=null,k=-1;
+  if(id)for(const q of orders){const j=q.ids.findIndex((x,i)=>x===id&&!q.done[i]);if(j>=0&&(!o||q.t<o.t)){o=q;k=j}}
+  if(!o){fx('bad',id?'その注文は入ってないよ':'まだ完成してないよ');return}
+  const r=RECIPES[id],tip=Math.round(r.price*.6*o.t/o.max);let gain=r.price+tip,msg=`${r.name} おとどけ！ +${gain}`;
+  o.done[k]=1;delivered++;p.hold=null;
+  if(o.done.every(Boolean)){
+    orders.splice(orders.indexOf(o),1);
+    if(o.ids.length>1){const b=15*(o.ids.length-1);gain+=b;msg=`${o.ids.length}品そろった！ +${gain}（ボーナス${b}）`}
+  }else msg+=`　あと${o.done.filter(x=>!x).length}品`;
+  score+=gain;fx('ok',msg,true);
 }
+const dishesLeft=()=>orders.reduce((a,o)=>a+o.done.filter(x=>!x).length,0);
+const countWanted=k=>orders.reduce((a,o)=>a+o.ids.filter((x,i)=>x===k&&!o.done[i]).length,0);
 
 /* ---------- 更新（ローカル／ホスト） ---------- */
 function inputFor(slot){
@@ -423,14 +454,25 @@ function update(dt){
   timeLeft-=dt;if(timeLeft<=0){timeLeft=0;end();return}
   const el=ROUND-timeLeft,n=players.length,dd=D();
   nextOrder-=dt;
-  if((nextOrder<=0&&orders.length<Math.min(6,3+Math.ceil(n/2)+dd.add))||orders.length===0){
-    // すでに入っている注文と同じものは出にくくする（同じ品ばかり並ばないように）
-    const pool=Object.keys(RECIPES).filter(k=>RECIPES[k].at*dd.at<=el),w=pool.map(k=>1/(1+3*orders.filter(o=>o.id===k).length));
-    let roll=Math.random()*w.reduce((a,b)=>a+b,0),id=pool[pool.length-1];for(let i=0;i<pool.length;i++){roll-=w[i];if(roll<=0){id=pool[i];break}}
+  // 上限は「まだ作っていない料理の数」で数える（1人で何品も頼むお客さんがいるため）
+  const cap=Math.min(6,3+Math.ceil(n/2)+dd.add),left=dishesLeft();
+  if((nextOrder<=0&&left<cap&&orders.length<6)||orders.length===0){
+    // むずかしいほど、1人で2〜3品まとめて頼むお客さんが来る
+    let size=1;if(Math.random()<dd.multi){size=dd.most>2&&Math.random()<.4?3:2}
+    size=Math.max(1,Math.min(size,cap-left));
+    const ids=[];
+    for(let s=0;s<size;s++){
+      // すでに入っている注文と同じものは出にくくする（同じ品ばかり並ばないように）
+      const pool=Object.keys(RECIPES).filter(k=>RECIPES[k].at*dd.at<=el),w=pool.map(k=>1/(1+3*(countWanted(k)+ids.filter(x=>x===k).length)));
+      let roll=Math.random()*w.reduce((a,b)=>a+b,0),id=pool[pool.length-1];for(let i=0;i<pool.length;i++){roll-=w[i];if(roll<=0){id=pool[i];break}}
+      ids.push(id);
+    }
     // 人数が少ないほど1人で全ポジションを回るので、待ち時間を長くする（1人1.3倍・2人1.12倍）
-    const tm=Math.round(RECIPES[id].time*(n===1?1.3:n===2?1.12:1)*dd.ot);
-    orders.push({id,t:tm,max:tm,uid:++uidSeq});actor=null;fx('order','',true);
-    nextOrder=Math.max(6,16-el/25)/(1+.3*(n-1))*dd.sp;
+    // まとめ注文は、いちばん時間のかかる品の時間＋ほかの品の55%
+    const times=ids.map(k=>RECIPES[k].time).sort((a,b)=>b-a),base=times[0]+.55*times.slice(1).reduce((a,b)=>a+b,0);
+    const tm=Math.round(base*(n===1?1.3:n===2?1.12:1)*dd.ot);
+    orders.push({ids,done:ids.map(()=>0),t:tm,max:tm,uid:++uidSeq});actor=null;fx('order',size>1?`${size}品まとめての注文！`:'',true);
+    nextOrder=Math.max(6,16-el/25)/(1+.3*(n-1))*dd.sp*(1+.6*(size-1));
   }
   for(const o of orders)o.t-=dt;
   for(let i=orders.length-1;i>=0;i--)if(orders[i].t<=0){orders.splice(i,1);failed++;score=Math.max(0,score-dd.pen);actor=null;fx('bad','お客さんが帰っちゃった… -'+dd.pen,true)}
@@ -666,9 +708,14 @@ function drawWorld(){
 function hud(){
   $('score').textContent=score;if($('diffPill').textContent!==D().name)$('diffPill').textContent=D().name;const s=Math.ceil(timeLeft);$('time').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
   $('timePill').classList.toggle('warn',state==='play'&&timeLeft<=20);
-  const k=orders.map(o=>o.uid).join();
+  const k=orders.map(o=>o.uid+':'+o.done.join('')).join();
   if(k!==lastOrdersKey){lastOrdersKey=k;const el=$('orders');
-    el.innerHTML=orders.length?orders.map(o=>{const r=RECIPES[o.id];return`<div class="ord"><small>${r.st}</small><b>${r.name}</b><div class="chips">${r.items.map(n=>`<span class="chip" style="background:${COL[n]}">${JP[n]}</span>`).join('')}</div><div class="bar"><i></i></div></div>`}).join(''):'<span class="empty">注文を待っています…</span>'}
+    const chips=r=>`<div class="chips">${r.items.map(n=>`<span class="chip" style="background:${COL[n]}">${JP[n]}</span>`).join('')}</div>`;
+    el.innerHTML=orders.length?orders.map(o=>{
+      if(o.ids.length===1){const r=RECIPES[o.ids[0]];return`<div class="ord"><small>${r.st}</small><b>${r.name}</b>${chips(r)}<div class="bar"><i></i></div></div>`}
+      // まとめ注文：品ごとに1行。届けた品には ✓
+      return`<div class="ord multi"><small>${o.ids.length}品まとめて（そろうとボーナス）</small>${o.ids.map((id,i)=>{const r=RECIPES[id];return`<div class="line${o.done[i]?' ok':''}"><b>${o.done[i]?'✓ ':''}${r.name}</b>${o.done[i]?'':chips(r)}</div>`}).join('')}<div class="bar"><i></i></div></div>`;
+    }).join(''):'<span class="empty">注文を待っています…</span>'}
   [...$('orders').querySelectorAll('.bar i')].forEach((b,i)=>{const o=orders[i];if(!o)return;const p=Math.max(0,o.t/o.max);b.style.width=p*100+'%';b.style.background=p<.25?'#d6402f':p<.5?'#e6a23a':'#3a9a4a'});
 }
 
@@ -708,6 +755,16 @@ function fillRank(ol,list,hi,max){
     if(i===hi)li.className='hi';li.append(b,sp,em);ol.append(li);
   });
 }
+// 結果画面用：上位3位をメダルつきで。今回が4位以下なら、下に今回の順位も出す
+function podium(ol,list,pos,sc){
+  ol.textContent='';const M=['🥇','🥈','🥉'];
+  const row=(rank,e,hi,medal)=>{const li=document.createElement('li'),b=document.createElement('b'),sp=document.createElement('span'),em=document.createElement('em');
+    b.textContent=medal||rank+'位';sp.textContent=String(e.n||'職人');em.textContent=(+e.s||0)+'枚';if(hi)li.className='hi';li.append(b,sp,em);ol.append(li)};
+  if(!list.length){const li=document.createElement('li');li.className='gap';li.textContent='まだ記録がありません';ol.append(li);return}
+  list.slice(0,3).forEach((e,i)=>row(i+1,e,i===pos,M[i]));
+  if(pos>=3||pos<0){const gap=document.createElement('li');gap.className='gap';gap.textContent='⋯';ol.append(gap);
+    if(pos>=3)row(pos+1,list[pos],true);else{const li=document.createElement('li');li.className='hi';li.textContent=`今回 ${sc}枚（ランク外）`;ol.append(li)}}
+}
 function showRank(){
   renderDiff();const all=loadRank();
   for(const c of ['1','2','o'])fillRank($('rk'+c),Array.isArray(all[rankDiff+'-'+c])?all[rankDiff+'-'+c]:[],-1,10);
@@ -728,9 +785,12 @@ function showResult(){
   const who=online?names.filter(Boolean).map(clean).join('・').slice(0,24):clean($('tName').value);
   const r=addRank(cat,{n:who||'職人',s:score,dl:delivered,t:Date.now()});
   $('stars').textContent='★'.repeat(st)+'☆'.repeat(3-st);
-  $('resText').textContent=`【${D().name}】売上 ${score} 枚　（おとどけ ${delivered} 皿 / 帰ったお客さん ${failed} 人）`;
-  $('newRec').textContent=r.pos===0&&score>0?'🎉 新記録！':r.pos>0?`ランキング ${r.pos+1}位に入りました！`:'';
-  fillRank($('resRank'),r.list,r.pos,5);
+  const catName={'1':'ひとり','2':'ふたり','o':'オンライン'}[cat];
+  $('resDiff').textContent=`売上（${D().name}・${catName}）`;$('resScore').textContent=score;
+  $('resText').textContent=`おとどけ ${delivered} 皿 / 帰ったお客さん ${failed} 人`;
+  $('newRec').textContent=r.pos===0?'🎉 新記録！':r.pos>0?`ランキング ${r.pos+1}位に入りました！`:'';
+  $('resRankTitle').textContent=`🏆 ランキング 上位3位（${D().name}・${catName}）`;
+  podium($('resRank'),r.list,r.pos,score);
   $('again').hidden=online==='client';
   $('again').textContent=online==='host'?'もう一度（全員）':'もう一度';
   $('toTitle').textContent=online==='host'?'ロビーへ':online==='client'?'退出':'タイトルへ';
@@ -745,7 +805,7 @@ $('quit').onclick=toTitle;
 $('resume').onclick=()=>{state='play';show(null)};
 
 /* ---------- オンライン ---------- */
-const PREFIX='kaiten-sushi-panic-v3-';   // 中身が変わったら上げる（古いページの人が新しい部屋に入らないように）
+const PREFIX='kaiten-sushi-panic-v4-';   // 中身が変わったら上げる（古いページの人が新しい部屋に入らないように）
 // つながり方の候補。PeerJS 1.5.4 に入っている既定の TURN（*.turn.peerjs.com）は 2026年12月時点で名前が引けず使えないため、STUN だけを明示する。
 // TURN サーバーを用意したら、ここに {urls:'turns:…:443?transport=tcp',username:'…',credential:'…'} の形で足す。
 const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
@@ -854,7 +914,7 @@ function snap(){
   grid.forEach((row,r)=>row.forEach((c,ci)=>{if(c.item)it.push([r,ci,enc(c.item)]);if(COOKER[c.t])rk.push([r,ci,ST2C[c.st],+c.tm.toFixed(1),c.sv])}));
   return{ph:state==='play'?'play':state==='result'?'result':'lobby',df:diff,t:+timeLeft.toFixed(1),rd:+Math.max(0,ready).toFixed(2),sc:score,dl:delivered,fl:failed,
     sp:slotPeers,nm:names,pl:players.map(p=>[p.slot,+p.x.toFixed(2),+p.y.toFixed(2),p.dx,p.dy,enc(p.hold),p.chop?1:0]),
-    it,rk,od:orders.map(o=>[o.id,Math.round(o.t),o.max,o.uid]),ev:evs};
+    it,rk,od:orders.map(o=>[o.ids.join(','),Math.round(o.t),o.max,o.uid,o.done.join('')]),ev:evs};
 }
 
 // ---- 参加する人 ----
@@ -885,7 +945,11 @@ function applySnap(s){
   for(const row of grid)for(const c of row)c.item=null;
   for(const a of Array.isArray(s.it)?s.it:[]){const c=grid[a[0]]&&grid[a[0]][a[1]];if(c&&c.t!=='.')c.item=dec(a[2])}
   for(const a of Array.isArray(s.rk)?s.rk:[]){const c=grid[a[0]]&&grid[a[0]][a[1]];if(c&&COOKER[c.t]){c.st=C2ST[a[2]]||'idle';c.tm=+a[3]||0;c.sv=+a[4]||0}}
-  orders=(Array.isArray(s.od)?s.od:[]).filter(o=>Array.isArray(o)&&Object.hasOwn(RECIPES,o[0])).slice(0,6).map(o=>({id:o[0],t:+o[1]||0,max:+o[2]||1,uid:String(o[3])}));
+  orders=(Array.isArray(s.od)?s.od:[]).filter(o=>Array.isArray(o)&&typeof o[0]==='string').map(o=>{
+    const ids=o[0].split(',').slice(0,3),dn=String(o[4]||'');
+    if(!ids.length||!ids.every(k=>Object.hasOwn(RECIPES,k)))return null;
+    return{ids,done:ids.map((_,i)=>dn[i]==='1'?1:0),t:+o[1]||0,max:+o[2]||1,uid:String(o[3])};
+  }).filter(Boolean).slice(0,6);
   const old=new Map(players.map(p=>[p.slot,p]));
   players=(Array.isArray(s.pl)?s.pl:[]).filter(a=>Array.isArray(a)&&a[0]>=0&&a[0]<4).map(a=>{
     const sl=a[0]|0,p=old.get(sl)||mk(sl),fresh=!old.has(sl);
@@ -991,8 +1055,8 @@ if(location.hash==='#debug'){
   window.__sushi=()=>({online,state,me,myPeer,snap:snap()});
   // マス (c,r) の床に立って (dx,dy) の向きで持つ/置く（または切る秒数）を行う
   window.__sushiAct=(slot,c,r,dx,dy,chop)=>{const p=players.find(q=>q.slot===slot);p.x=c+.5;p.y=r+.5;p.dx=dx;p.dy=dy;
-    if(chop){for(let t=0;t<chop;t+=.05)doChop(p,true,.05)}else interact(p);return{hold:enc(p.hold),score,orders:orders.map(o=>o.id)}};
-  window.__sushiOrder=id=>{orders.push({id,t:99,max:99,uid:++uidSeq})};
+    if(chop){for(let t=0;t<chop;t+=.05)doChop(p,true,.05)}else interact(p);return{hold:enc(p.hold),score,orders:orders.map(o=>o.ids.join('+'))}};
+  window.__sushiOrder=id=>{const ids=Array.isArray(id)?id:[id];orders.push({ids,done:ids.map(()=>0),t:99,max:99,uid:++uidSeq})};
   window.__sushiEnd=()=>{timeLeft=.01;return diff};
 }
 }
