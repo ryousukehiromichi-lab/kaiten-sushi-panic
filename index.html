@@ -368,8 +368,10 @@ const SHOPK=Object.keys(SHOP);
 // 財布：レベルごとに [1秒にたまるコイン, ためられる上限, 次のレベルにするコイン]
 const WALLET=[[1.7,50,35],[2.5,90,70],[3.4,140,120],[4.5,200,0]];
 // 今のむずかしさでの財布 [1秒にたまるコイン, 上限, 次のレベルにするコイン]
-const wal=()=>{const w=WALLET[wlv],c=D().cr;return[+(w[0]*c).toFixed(1),Math.round(w[1]*c),w[2]]};
-const maxDish=()=>D().md;
+// 料理する人が多いほど客も強くなる（1人のときはそのまま、1人増えるごとにコイン+25%、待たせられる料理+1品）
+const cooks=()=>Math.max(1,players.length);
+const wal=()=>{const w=WALLET[wlv],c=D().cr*(1+.25*(cooks()-1));return[+(w[0]*c).toFixed(1),Math.round(w[1]*c),w[2]]};
+const maxDish=()=>D().md+cooks()-1;
 let coins=0,wlv=0,cds={};
 // お客さん：custMode 'cpu'（自動で注文）か 'human'（人がコインで注文）
 // custWho だれが客か（ふたり：0/1、オンライン：番号）。'r' はランダム。custSlot は今回の客（-1 は客役なし＝ひとりで注文も料理も）
