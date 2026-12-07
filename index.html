@@ -100,6 +100,37 @@ ol.podium li b{width:1.8em;font-size:22px}
 ol.podium li.gap{justify-content:center;opacity:.6;padding:0}
 .newrec{font-size:22px;font-weight:800;color:#ffd54a;min-height:1.3em;margin:0}
 @media(max-width:600px){.rk{grid-template-columns:1fr}}
+/* お客さん：注文モード（コインをためて自分で注文する） */
+#shop[hidden],#msSideRow[hidden],#lWhoRow[hidden]{display:none}
+body.custview #touch{display:none!important}
+#custBadge{display:none}
+body.custview #custBadge{display:block;text-align:center;font-weight:800;color:var(--red);margin:0 0 6px}
+#lWant.on{background:#ffd54a;color:#1f3550}
+#shop{display:flex;gap:6px;align-items:stretch;margin-bottom:10px;overflow-x:auto;padding-bottom:2px}
+#wallet{flex:none;display:flex;flex-direction:column;justify-content:center;gap:3px;background:var(--ai);color:#fff;border-radius:10px;padding:4px 10px;min-width:118px}
+#wallet b{font-size:20px;line-height:1.1;white-space:nowrap}
+#wallet small{font-size:11px;opacity:.85;white-space:nowrap}
+#wallet .bar{background:#fff3}#wallet .bar i{background:#ffd54a}
+#wUp{min-height:30px;font-size:12px;padding:2px 8px;box-shadow:0 3px 0 #7a1a15}
+.sb{flex:1 1 0;position:relative;overflow:hidden;min-height:58px;min-width:62px;padding:4px 4px 3px;font-size:12px;line-height:1.2;background:var(--card);color:var(--ink);border:2px solid var(--ai);box-shadow:0 3px 0 #1f355066}
+.sb .k{position:absolute;left:4px;top:2px;font-size:10px;opacity:.6}
+.sb .c{display:block;margin-top:2px;font-size:14px;color:var(--red)}
+.sb .cd{position:absolute;left:0;bottom:0;height:100%;background:#1f355055;pointer-events:none}
+.sb:disabled{opacity:.5;cursor:default;transform:none}
+.sb.poor .c{color:#888}
+body.portrait #shop{gap:4px;margin-bottom:6px}
+body.portrait .sb{flex:none;width:76px;min-height:52px;font-size:11px}
+body.portrait #wallet{min-width:104px;padding:3px 8px}
+@media (orientation:landscape) and (max-height:540px){
+  body.touch #shop{position:fixed;right:4px;top:32px;width:126px;max-height:calc(100dvh - 196px);display:grid;grid-template-columns:1fr 1fr;gap:3px;overflow-y:auto;overflow-x:hidden;margin:0;padding:0;z-index:5}
+  body.touch #wallet{grid-column:1/-1;min-width:0;padding:2px 6px;gap:2px}
+  body.touch #wallet b{font-size:14px}
+  body.touch #cRate{display:none}
+  body.touch #wUp{min-height:22px;font-size:10px;padding:0 4px}
+  body.touch .sb{min-width:0;min-height:30px;font-size:9px;line-height:1.1;padding:2px 2px 1px;border-width:1px}
+  body.touch .sb .k{display:none}
+  body.touch .sb .c{margin:0;font-size:10px}
+}
 @media(max-width:600px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.ov p{font-size:13px}}
 </style>
 <header class="noren">
@@ -107,13 +138,15 @@ ol.podium li.gap{justify-content:center;opacity:.6;padding:0}
   <div class="stats"><span class="pill">💰 <span id="score">0</span></span><span class="pill" id="diffPill">ふつう</span><span class="pill" id="timePill">⏱ <span id="time">3:00</span></span></div>
 </header>
 <main class="wrap">
-  <div id="orders"><span class="empty">注文を待っています…</span></div>
+  <p id="custBadge">🧑‍💼 あなたはお客さん！コインで注文して厨房をいそがしくしよう</p>
+  <div id="shop"><div id="wallet"><b>🪙 <span id="coins">0</span><small id="cMax"></small></b><div class="bar"><i id="cBar"></i></div><small id="cRate"></small><button id="wUp">財布アップ</button></div></div>
+  <div id="orders"><span class="empty">下のボタンで注文しよう</span></div>
   <div class="stage">
     <canvas id="cv" width="960" height="576"></canvas>
     <div id="toast"></div>
     <div class="ov" id="title">
       <h2>回転すしキッチン・パニック！</h2>
-      <p>注文が次々入る回転寿司の厨房。4つのポジションを回して、できた料理を下の「特急レーン」へ流そう。3分間でどれだけ稼げるかな？</p>
+      <p>注文が次々入る回転寿司の厨房。4つのポジションを回して、できた料理を下の「特急レーン」へ流そう。3分間でどれだけ稼げるかな？<br>お客さんを「人」にすると、🪙コインで注文する係になれます（数字キー <kbd>1</kbd>〜<kbd>0</kbd>、<kbd>Q</kbd> で財布アップ）。</p>
       <div class="steps">
         <div><strong>🍣</strong>にぎり：ネタをまな板で切って、シャリロボのシャリとお皿へ</div>
         <div><strong>🍙</strong>軍艦：お皿にシャリ・のり・いくら（ネギトロ）</div>
@@ -125,6 +158,13 @@ ol.podium li.gap{justify-content:center;opacity:.6;padding:0}
       <label class="field">なまえ<input id="tName" maxlength="10" placeholder="すし職人" autocomplete="off"></label>
       <div class="btns"><button id="b1">ひとりで遊ぶ</button><button id="b2" class="alt">ふたりで協力</button><button id="b4">オンライン（最大4人）</button><button id="bRank" class="alt">🏆 ランキング</button></div>
       <p class="keys">1P：<kbd>WASD</kbd>移動 <kbd>Space</kbd>持つ/置く <kbd>F</kbd>長押しで切る　2P：<kbd>矢印</kbd>移動 <kbd>Enter</kbd>持つ/置く <kbd>右Shift</kbd>切る<br><kbd>Esc</kbd>一時停止　スマホは画面下のボタンで操作</p>
+    </div>
+    <div class="ov" id="modeSel" hidden>
+      <h2>お客さんはだれ？</h2>
+      <div class="diff" id="msCust"><button data-c="cpu">CPU（自動で注文が来る）</button><button data-c="human">人が注文する</button></div>
+      <div class="row" id="msSideRow"><span class="field" id="msSideLbl">客をやる人</span><div class="diff" id="msSide"></div></div>
+      <p id="msNote"></p>
+      <div class="btns"><button id="msGo">開店する！</button><button id="msBack" class="alt">もどる</button></div>
     </div>
     <div class="ov" id="pause" hidden><h2>一時停止</h2><div class="btns"><button id="resume">つづける</button><button id="quit" class="alt">タイトルへ</button></div></div>
     <div class="ov" id="result" hidden>
@@ -154,6 +194,9 @@ ol.podium li.gap{justify-content:center;opacity:.6;padding:0}
       <p>このコードを友達に伝えてね（最大4人）</p>
       <ul id="lList"></ul>
       <div class="row"><span class="field">むずかしさ</span><div class="diff" id="dLobby"></div></div>
+      <div class="row"><span class="field">お客さん</span><div class="diff" id="lCust"><button data-c="cpu">CPU</button><button data-c="human">人</button></div></div>
+      <div class="row" id="lWhoRow" hidden><span class="field">客をやる人</span><div class="diff" id="lWho"></div></div>
+      <button id="lWant" class="alt" hidden>✋ 客をやりたい</button>
       <p id="lMsg" class="msg"></p>
       <div class="btns"><button id="lStart">開店する！</button><button id="lLeave" class="alt">退出</button></div>
     </div>
@@ -268,6 +311,23 @@ const DIFF=[
   {name:'むずかしい',ot:.65,sp:.65,add:1,at:.5, burn:.7, pen:15,multi:.35,most:3},
   {name:'鬼',        ot:.5, sp:.5, add:2,at:.3, burn:.6, pen:20,multi:.5, most:3}];
 // multi 1人で何品もまとめて頼むお客さんの割合 / most 1人が頼む最大の品数
+/* お客さん：注文モード。[必要コイン, 次に頼めるまでの秒数]。手間のかかる品ほど高く、間隔も長い */
+const SHOP={pudding:[6,4],maguro:[10,6],salmon:[10,6],karaage:[14,8],potato:[14,8],ikura:[16,9],negitoro:[16,9],ramen:[20,11],udon:[20,11],ebiten:[22,12]};
+const SHOPK=Object.keys(SHOP);
+// 財布：レベルごとに [1秒にたまるコイン, ためられる上限, 次のレベルにするコイン]
+const WALLET=[[1.2,40,30],[1.8,70,60],[2.5,110,100],[3.3,160,0]];
+const MAXDISH=6;   // 同時に待たせられる料理の数
+let coins=0,wlv=0,cds={};
+// お客さん：custMode 'cpu'（自動で注文）か 'human'（人がコインで注文）
+// custWho だれが客か（ふたり：0/1、オンライン：番号）。'r' はランダム。custSlot は今回の客（-1 は客役なし＝ひとりで注文も料理も）
+let custMode='cpu',custWho='r',custSlot=-1,autoOrders=false,buySeq=0,buyQ=[],custLastBuy=0,iWant=false;
+// 今ここで注文ボタンを使えるか
+function canShop(){
+  if(autoOrders||custMode!=='human')return false;
+  if(!online)return true;
+  if(custSlot<0)return online==='host';
+  return me===custSlot;
+}
 const SPAWN=[[3.5,5.5],[7.5,5.5],[12.5,4.5],[5.5,1.5]];
 const PCOL=['#2f6fd6','#d6402f','#2f9a4a','#d9a21a'];
 const L2N={t:'tuna',s:'salmon',n:'nori',r:'rice',b:'burnt',i:'ikura',g:'negitoro',m:'ramen',u:'udon',y:'shoyu',d:'dashi',p:'pudding',k:'karaage',e:'ebi',o:'potato',w:'soggy'};
@@ -292,6 +352,43 @@ function mk(slot){const s=SPAWN[slot];return{slot,x:s[0],y:s[1],tx:s[0],ty:s[1],
 function initWorld(){
   grid=MAP.map(r=>[...r].map(t=>({t,item:null,st:'idle',tm:0,sv:0})));
   orders=[];score=0;timeLeft=ROUND;nextOrder=1;ready=1.6;delivered=0;failed=0;lastOrdersKey='x';
+  coins=10;wlv=0;cds={};
+}
+// お客さん：コインを使って1品注文する
+// 参加者（客）の注文は店長へ送る。店長は remote=true で呼ぶ（メッセージは客本人にだけ出す）
+function sendBuy(k){buyQ.push([++buySeq,k]);buyQ=buyQ.slice(-6);if(nr)nr.presence({by:buyQ}).catch(()=>{})}
+function buy(k,remoteCust){
+  if(state!=='play'||ready>0||!Object.hasOwn(SHOP,k)||autoOrders)return;
+  if(!remoteCust&&!canShop())return;
+  actor=remoteCust?{remote:true,slot:custSlot}:null;
+  const [cost,cd]=SHOP[k],r=RECIPES[k];
+  if((cds[k]||0)>0){fx('',`${r.name}はあと${Math.ceil(cds[k])}秒で頼めるよ`);return}
+  if(coins<cost){fx('',`コインが足りないよ（${cost}🪙）`);return}
+  if(dishesLeft()>=MAXDISH){fx('','注文がいっぱい！先に作って届けてもらおう');return}
+  if(online==='client'){sendBuy(k);return}
+  coins-=cost;cds[k]=cd;
+  const n=players.length,tm=Math.round(r.time*(n===1?1.3:n===2?1.12:1)*D().ot);
+  orders.push({ids:[k],done:[0],t:tm,max:tm,uid:++uidSeq});actor=null;fx('order',`${r.name}の注文が入った！`+(custSlot>=0?'':` -${cost}🪙`),true);
+}
+function walletUp(remoteCust){
+  if(state!=='play'||ready>0||autoOrders)return;
+  if(!remoteCust&&!canShop())return;
+  actor=remoteCust?{remote:true,slot:custSlot}:null;const w=WALLET[wlv];
+  if(!w[2]){fx('','財布はもう最大だよ');return}
+  if(coins<w[2]){fx('',`財布アップには ${w[2]}🪙 いるよ`);return}
+  if(online==='client'){sendBuy('W');return}
+  coins-=w[2];wlv++;fx('done',`財布レベル${wlv+1}！ コインが速くたまる`);
+}
+// 今回の客を決める（ランダムならここで1人えらぶ）
+function pickCust(slots){
+  if(custMode!=='human'||slots.length<2)return -1;
+  if(custWho!=='r'&&slots.includes(custWho))return custWho;
+  return slots[Math.floor(Math.random()*slots.length)];
+}
+const slotLabel=s=>online?(names[s]||'職人'):(s+1)+'P';
+function announceCust(){
+  autoOrders=custMode!=='human';
+  if(custSlot>=0){actor=null;fx('order',`${slotLabel(custSlot)} がお客さん！`,true)}
 }
 function init(){
   initWorld();
@@ -412,7 +509,8 @@ const countWanted=k=>orders.reduce((a,o)=>a+o.ids.filter((x,i)=>x===k&&!o.done[i
 
 /* ---------- 更新（ローカル／ホスト） ---------- */
 function inputFor(slot){
-  let x=0,y=0,pick=false,chop=false;const one=mode===1;
+  let x=0,y=0,pick=false,chop=false;const one=mode===1||(!online&&players.length===1);  // 料理する人が1人なら、どちらのキーでも動く
+  if(one&&slot===1)slot=0;
   if(slot===0){
     if(keys.has('KeyA'))x--;if(keys.has('KeyD'))x++;if(keys.has('KeyW'))y--;if(keys.has('KeyS'))y++;
     pick=pressed.has('Space');chop=keys.has('KeyF');
@@ -456,10 +554,11 @@ function update(dt){
   if(ready>0){ready-=dt;for(const p of players)if(p.remote)syncRemote(p,false,dt);pressed.clear();touch.pick=false;return}
   timeLeft-=dt;if(timeLeft<=0){timeLeft=0;end();return}
   const el=ROUND-timeLeft,n=players.length,dd=D();
-  nextOrder-=dt;
-  // 上限は「まだ作っていない料理の数」で数える（1人で何品も頼むお客さんがいるため）
+  // お客さん：お客さんが人なら注文は自動で来ない。コインがたまり、ボタンの待ち時間が減る
+  if(!autoOrders){const w=WALLET[wlv];coins=Math.min(w[1],coins+w[0]*dt);for(const k in cds)cds[k]=Math.max(0,cds[k]-dt)}
+  else nextOrder-=dt;
   const cap=Math.min(6,3+Math.ceil(n/2)+dd.add),left=dishesLeft();
-  if((nextOrder<=0&&left<cap&&orders.length<6)||orders.length===0){
+  if(autoOrders&&((nextOrder<=0&&left<cap&&orders.length<6)||orders.length===0)){
     // むずかしいほど、1人で2〜3品まとめて頼むお客さんが来る
     let size=1;if(Math.random()<dd.multi){size=dd.most>2&&Math.random()<.4?3:2}
     size=Math.max(1,Math.min(size,cap-left));
@@ -661,7 +760,7 @@ function drawPlayer(p){
 /* スマホ縦向きは、自分のまわり9列だけを大きく映して横にスクロールする（「全体」ボタンで切りかえ） */
 const VIEW={cols:COLS,cam:0,full:false};
 function camTarget(){
-  const p=online?local:players[0];if(!p)return(COLS-VIEW.cols)/2;
+  const p=online==='client'?local:players.find(q=>!q.remote);if(!p)return(COLS-VIEW.cols)/2;
   return Math.max(0,Math.min(COLS-VIEW.cols,p.x-VIEW.cols/2));
 }
 function layoutView(){
@@ -708,24 +807,66 @@ function drawWorld(){
 }
 
 /* ---------- HUD ---------- */
+// お客さん：注文ボタンを作る（1〜0キーに対応）
+const shopBtns=SHOPK.map((k,i)=>{const b=document.createElement('button');b.className='sb';b.dataset.k=k;
+  b.innerHTML=`<span class="cd"></span><span class="k">${(i+1)%10}</span>${RECIPES[k].name}<span class="c">${SHOP[k][0]}🪙</span>`;
+  b.title=`${RECIPES[k].name}：${SHOP[k][0]}コイン、次まで${SHOP[k][1]}秒`;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();buy(k)});$('shop').append(b);return b});
+$('wUp').addEventListener('pointerdown',e=>{e.preventDefault();walletUp()});
 function hud(){
   $('score').textContent=score;if($('diffPill').textContent!==D().name)$('diffPill').textContent=D().name;const s=Math.ceil(timeLeft);$('time').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
   $('timePill').classList.toggle('warn',state==='play'&&timeLeft<=20);
-  const k=orders.map(o=>o.uid+':'+o.done.join('')).join();
+  const k=orders.map(o=>o.uid+':'+o.done.join('')).join()+'|'+(canShop()&&state==='play');
   if(k!==lastOrdersKey){lastOrdersKey=k;const el=$('orders');
     const chips=r=>`<div class="chips">${r.items.map(n=>`<span class="chip" style="background:${COL[n]}">${JP[n]}</span>`).join('')}</div>`;
     el.innerHTML=orders.length?orders.map(o=>{
       if(o.ids.length===1){const r=RECIPES[o.ids[0]];return`<div class="ord"><small>${r.st}</small><b>${r.name}</b>${chips(r)}<div class="bar"><i></i></div></div>`}
       // まとめ注文：品ごとに1行。届けた品には ✓
       return`<div class="ord multi"><small>${o.ids.length}品まとめて（そろうとボーナス）</small>${o.ids.map((id,i)=>{const r=RECIPES[id];return`<div class="line${o.done[i]?' ok':''}"><b>${o.done[i]?'✓ ':''}${r.name}</b>${o.done[i]?'':chips(r)}</div>`}).join('')}<div class="bar"><i></i></div></div>`;
-    }).join(''):'<span class="empty">注文を待っています…</span>'}
+    }).join(''):`<span class="empty">${canShop()&&state==='play'?'上のボタンで注文しよう':'注文を待っています…'}</span>`}
+  // お客さん：コインと注文ボタン（注文できる人にだけ見せる）
+  const shopOn=canShop()&&state!=='title'&&state!=='lobby';$('shop').hidden=!shopOn;
+  document.body.classList.toggle('custview',!!online&&custSlot>=0&&me===custSlot&&state==='play'&&!autoOrders);
+  if(shopOn){
+  const w=WALLET[wlv];$('coins').textContent=Math.floor(coins);$('cMax').textContent=' / '+w[1];
+  $('cBar').style.width=coins/w[1]*100+'%';$('cRate').textContent=`財布Lv${wlv+1}　+${w[0]}/秒`;
+  const up=$('wUp');up.textContent=w[2]?`財布アップ ${w[2]}🪙`:'財布 最大';up.disabled=state!=='play'||!w[2]||coins<w[2];
+  const full=dishesLeft()>=MAXDISH;
+  for(const b of shopBtns){const k=b.dataset.k,[cost,cd]=SHOP[k],left=cds[k]||0;
+    b.disabled=state!=='play'||left>0||coins<cost||full;b.classList.toggle('poor',coins<cost);
+    b.querySelector('.cd').style.width=(left>0?left/cd*100:0)+'%'}
+  }
   [...$('orders').querySelectorAll('.bar i')].forEach((b,i)=>{const o=orders[i];if(!o)return;const p=Math.max(0,o.t/o.max);b.style.width=p*100+'%';b.style.background=p<.25?'#d6402f':p<.5?'#e6a23a':'#3a9a4a'});
 }
 
 /* ---------- 画面遷移 ---------- */
-const OV=['title','result','pause','net','lobby','rank'];
+const OV=['title','result','pause','net','lobby','rank','modeSel'];
 function show(id){OV.forEach(i=>$(i).hidden=i!==id)}
-function start(m){mode=m;online=null;diff=prefDiff;init();state='play';show(null);sfx.start()}
+function start(m){mode=m;online=null;diff=prefDiff;init();
+  // ふたりで客が人なら、1人が客・もう1人が料理（ランダムならここで決める）
+  custSlot=mode===2?pickCust([0,1]):-1;
+  if(custSlot>=0)players=players.filter(p=>p.slot!==custSlot);
+  announceCust();state='play';show(null);sfx.start()}
+
+/* ---------- モード選択（お客さんはCPUか人か、だれが客か） ---------- */
+let selMode=1;
+function openModeSel(m){selMode=m;if(custWho!=='r'&&custWho>1)custWho='r';renderModeSel();show('modeSel')}
+function setOn(box,f){[...box.children].forEach(b=>{const on=f(b);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})}
+function renderModeSel(){
+  setOn($('msCust'),b=>b.dataset.c===custMode);
+  const h=custMode==='human',two=selMode===2;
+  $('msSideRow').hidden=!(h&&two);
+  const box=$('msSide');
+  if(!box.children.length)[[0,'1P が客'],[1,'2P が客'],['r','🎲 ランダム']].forEach(([v,t])=>{const b=document.createElement('button');b.dataset.w=v;b.textContent=t;box.append(b)});
+  setOn(box,b=>String(custWho)===b.dataset.w);
+  $('msNote').textContent=!h?'いつもどおり、お客さんの注文が自動で入ります。'
+    :two?'客の人は数字キー1〜0かマウスでコインを使って注文。料理の人はWASDか矢印キーで動きます。'
+    :'注文も料理も自分でします。たまったコインで注文ボタン（1〜0キー）を押そう。';
+}
+$('msCust').onclick=e=>{const c=e.target.dataset&&e.target.dataset.c;if(!c)return;custMode=c;renderModeSel()};
+$('msSide').onclick=e=>{const w=e.target.dataset&&e.target.dataset.w;if(w==null)return;custWho=w==='r'?'r':+w;renderModeSel()};
+$('msGo').onclick=()=>start(selMode);
+$('msBack').onclick=()=>show('title');
 
 /* ---------- むずかしさのボタン ---------- */
 function renderDiff(){
@@ -822,13 +963,17 @@ function showResult(){
   const f=1+.3*(Math.max(1,players.length)-1),st=score>=360*f?3:score>=220*f?2:score>=100*f?1:0;
   const cat=online?'o':String(mode);
   const who=online?names.filter(Boolean).map(x=>clean(x)).join('・').slice(0,24):clean($('tName').value);
-  const r=addRank(cat,{n:who||'職人',s:score,dl:delivered,t:Date.now()});
+  // お客さんが人のときは別のあそび方なので、ランキングには入れない
+  const human=custMode==='human',r=human?{list:[],pos:-1}:addRank(cat,{n:who||'職人',s:score,dl:delivered,t:Date.now()});
   $('stars').textContent='★'.repeat(st)+'☆'.repeat(3-st);
   const catName=CATN[cat];
   $('resDiff').textContent=`売上（${D().name}・${catName}）`;$('resScore').textContent=score;
   $('resText').textContent=`おとどけ ${delivered} 皿 / 帰ったお客さん ${failed} 人`;
   const localMsg=r.pos===0?'この端末の自己ベスト！':r.pos>0?`この端末で${r.pos+1}位`:'';
-  if(!GLOBAL){
+  if(human){
+    $('newRec').textContent='';$('resRankTitle').textContent='お客さんが人のときは、ランキングに記録しません';
+    $('resRank').textContent='';$('resBest').textContent='';
+  }else if(!GLOBAL){
     $('newRec').textContent=r.pos===0?'🎉 新記録！':r.pos>0?`ランキング ${r.pos+1}位に入りました！`:'';
     $('resRankTitle').textContent=`🏆 ランキング 上位3位（${D().name}・${catName}）`;
     podium($('resRank'),r.list,r.pos,score);$('resBest').textContent='';
@@ -860,15 +1005,15 @@ function showGlobalResult(cat,catName,who,localMsg){
   }).catch(()=>{if(my!==resSeq)return;ol.textContent='';const e=document.createElement('li');e.className='gap';e.textContent='みんなのランキングを読み込めませんでした';ol.append(e)});
 }
 function end(){state='result';showResult()}
-function toTitle(){state='title';mode=1;diff=prefDiff;init();show('title');renderDiff();showTitleBest();lastOrdersKey='x'}
-$('b1').onclick=()=>start(1);$('b2').onclick=()=>start(2);
+function toTitle(){state='title';mode=1;custSlot=-1;diff=prefDiff;init();show('title');renderDiff();showTitleBest();lastOrdersKey='x'}
+$('b1').onclick=()=>openModeSel(1);$('b2').onclick=()=>openModeSel(2);
 $('again').onclick=()=>{if(online==='host')hostRound();else if(!online)start(mode)};
-$('toTitle').onclick=()=>{if(online==='host'){state='lobby';initWorld();for(const p of players){const s=SPAWN[p.slot];p.x=s[0];p.y=s[1];p.hold=null}refreshLobby();show('lobby')}else if(online==='client')leaveOnline('');else toTitle()};
+$('toTitle').onclick=()=>{if(online==='host'){state='lobby';initWorld();custSlot=-1;buildPlayers();refreshLobby();show('lobby')}else if(online==='client')leaveOnline('');else toTitle()};
 $('quit').onclick=toTitle;
 $('resume').onclick=()=>{state='play';show(null)};
 
 /* ---------- オンライン ---------- */
-const PREFIX='kaiten-sushi-panic-v4-';   // 中身が変わったら上げる（古いページの人が新しい部屋に入らないように）
+const PREFIX='kaiten-sushi-panic-v5-';   // 中身が変わったら上げる（古いページの人が新しい部屋に入らないように）
 // つながり方の候補。PeerJS 1.5.4 に入っている既定の TURN（*.turn.peerjs.com）は 2026年12月時点で名前が引けず使えないため、STUN だけを明示する。
 // TURN サーバーを用意したら、ここに {urls:'turns:…:443?transport=tcp',username:'…',credential:'…'} の形で足す。
 const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
@@ -932,7 +1077,7 @@ $('nHost').onclick=async()=>{
   const name=myName(),A='abcdefghjkmnpqrstuvwxyz23456789';let code='',r=null;
   for(let t=0;t<3;t++){code='';for(let i=0;i<4;i++)code+=A[Math.floor(Math.random()*A.length)];r=await openRoom(code,true);if(r!=='taken')break}
   if(!r||r==='taken'){if(r)say('つながりませんでした。もう一度ためしてね');return}
-  nr=r;online='host';mode=1;names=[name];slotPeers=[null];remote={};evs=[];
+  nr=r;online='host';mode=1;names=[name];slotPeers=[null];remote={};evs=[];custWho='r';custSlot=-1;
   initWorld();players=[mk(0)];players[0].name=name;state='lobby';
   $('lCode').textContent=code.toUpperCase();findMe(r);slotPeers[0]=myPeer;
   r.onPeers(onPeersHost,()=>leaveOnline('接続が切れました'));
@@ -945,7 +1090,10 @@ function onPeersHost(ch){
     const pr=p.presence||{};if(pr.r!=='c')continue;
     remote[p.peer]=pr;
     const i=slotPeers.indexOf(p.peer);
-    if(i>0){names[i]=clean(pr.n);const pl=players.find(x=>x.slot===i);if(pl)pl.name=names[i];continue}
+    if(i>0){names[i]=clean(pr.n);const pl=players.find(x=>x.slot===i);if(pl)pl.name=names[i];
+      // 客の人が押した注文（番号が新しいものだけ）
+      if(i===custSlot&&state==='play'&&Array.isArray(pr.by))for(const a of pr.by){const s=+(a&&a[0])||0;if(s>custLastBuy){custLastBuy=s;if(a[1]==='W')walletUp(true);else buy(String(a[1]),true)}}
+      continue}
     const free=[1,2,3].find(k=>!slotPeers[k]);if(free===undefined)continue;
     changed=true;
     slotPeers[free]=p.peer;names[free]=clean(pr.n);
@@ -956,12 +1104,27 @@ function onPeersHost(ch){
     const i=slotPeers.indexOf(p.peer);if(i<=0)continue;
     actor=null;fx('',`${names[i]} が退店しました`,true);
     slotPeers[i]=null;names[i]='';delete remote[p.peer];players=players.filter(x=>x.slot!==i);
+    if(custWho===i)custWho='r';
+    if(i===custSlot){custSlot=-1;if(state==='play'&&!autoOrders){autoOrders=true;nextOrder=1;actor=null;fx('','お客さんが帰ったので、ここからはCPUが注文します',true)}}
   }
   if(changed)refreshLobby();
 }
+// 料理する人を並べ直す（客の人は厨房に入らない）
+function buildPlayers(){
+  players=[];
+  for(let i=0;i<4;i++){
+    if((i>0&&!slotPeers[i])||i===custSlot)continue;
+    const p=mk(i);p.name=names[i]||'';
+    if(i>0){p.remote=true;p.peer=slotPeers[i];p.lastP=Math.floor(+(remote[p.peer]||{}).p||0)}
+    players.push(p);
+  }
+}
 function hostRound(){
   initWorld();
-  for(const p of players){const s=SPAWN[p.slot];p.x=s[0];p.y=s[1];p.hold=null;p.dx=0;p.dy=1;if(p.remote)p.lastP=Math.floor(+(remote[p.peer]||{}).p||0)}
+  custSlot=pickCust([0,1,2,3].filter(i=>i===0||slotPeers[i]));
+  buildPlayers();
+  const bq=custSlot>0&&(remote[slotPeers[custSlot]]||{}).by;custLastBuy=Array.isArray(bq)?Math.max(0,...bq.map(a=>+(a&&a[0])||0)):0;
+  announceCust();
   state='play';show(null);sfx.start();
 }
 $('lStart').onclick=()=>{if(online==='host')hostRound()};
@@ -977,7 +1140,9 @@ function snap(){
   grid.forEach((row,r)=>row.forEach((c,ci)=>{if(c.item)it.push([r,ci,enc(c.item)]);if(COOKER[c.t])rk.push([r,ci,ST2C[c.st],+c.tm.toFixed(1),c.sv])}));
   return{ph:state==='play'?'play':state==='result'?'result':'lobby',df:diff,t:+timeLeft.toFixed(1),rd:+Math.max(0,ready).toFixed(2),sc:score,dl:delivered,fl:failed,
     sp:slotPeers,nm:names,pl:players.map(p=>[p.slot,+p.x.toFixed(2),+p.y.toFixed(2),p.dx,p.dy,enc(p.hold),p.chop?1:0]),
-    it,rk,od:orders.map(o=>[o.ids.join(','),Math.round(o.t),o.max,o.uid,o.done.join('')]),ev:evs};
+    it,rk,od:orders.map(o=>[o.ids.join(','),Math.round(o.t),o.max,o.uid,o.done.join('')]),ev:evs,
+    // お客さん：お客さん（自動か、だれが客か、コイン、財布、ボタンの待ち時間）と、ロビーの設定
+    cu:[autoOrders?1:0,custSlot,Math.floor(coins),wlv,SHOPK.map(k=>+(cds[k]||0).toFixed(1))],cm:custMode,cw:custWho,wn:wantSlots()};
 }
 
 // ---- 参加する人 ----
@@ -985,7 +1150,7 @@ $('nJoin').onclick=async()=>{
   const code=$('nCode').value.trim().toLowerCase();
   if(!/^[a-z0-9]{4}$/.test(code)){say('4文字のコードを入れてね');return}
   const name=myName(),r=await openRoom(code,false);if(!r)return;
-  nr=r;online='client';mode=1;seenHost=false;lastSObj=null;lastPh='';lastEv=-1;me=-1;local=null;pickSeq=0;lastSent='';
+  nr=r;online='client';mode=1;seenHost=false;lastSObj=null;lastPh='';lastEv=-1;me=-1;local=null;pickSeq=0;lastSent='';iWant=false;buyQ=[];buySeq=0;
   initWorld();players=[];findMe(r);
   r.presence({r:'c',n:name,p:0,c:0}).catch(()=>{});
   r.onPeers(onPeersClient,()=>leaveOnline('接続が切れました'));
@@ -1005,6 +1170,10 @@ function applySnap(s){
   me=slotPeers.indexOf(myPeer);
   {const d=s.df|0;if(d>=0&&d<DIFF.length&&d!==diff){diff=d;renderDiff()}}
   score=+s.sc||0;timeLeft=+s.t||0;ready=+s.rd||0;delivered=+s.dl||0;failed=+s.fl||0;
+  if(Array.isArray(s.cu)){autoOrders=!!s.cu[0];custSlot=Number.isInteger(s.cu[1])&&s.cu[1]<4?s.cu[1]:-1;coins=+s.cu[2]||0;
+    wlv=Math.min(WALLET.length-1,Math.max(0,s.cu[3]|0));const c=Array.isArray(s.cu[4])?s.cu[4]:[];SHOPK.forEach((k,i)=>cds[k]=+c[i]||0)}
+  custMode=s.cm==='cpu'?'cpu':'human';custWho=Number.isInteger(s.cw)&&s.cw>=0&&s.cw<4?s.cw:'r';
+  hostWants=Array.isArray(s.wn)?s.wn.filter(Number.isInteger):[];
   for(const row of grid)for(const c of row)c.item=null;
   for(const a of Array.isArray(s.it)?s.it:[]){const c=grid[a[0]]&&grid[a[0]][a[1]];if(c&&c.t!=='.')c.item=dec(a[2])}
   for(const a of Array.isArray(s.rk)?s.rk:[]){const c=grid[a[0]]&&grid[a[0]][a[1]];if(c&&COOKER[c.t]){c.st=C2ST[a[2]]||'idle';c.tm=+a[3]||0;c.sv=+a[4]||0}}
@@ -1061,9 +1230,26 @@ function refreshLobby(){
     const li=document.createElement('li'),dot=document.createElement('i');dot.style.background=slotPeers[i]?PCOL[i]:'#ffffff33';
     li.append(dot,document.createTextNode(slotPeers[i]?(names[i]||'職人')+(i===0?'（店長）':'')+(online==='client'&&i===me?'（あなた）':''):'空き'));ul.append(li);
   }
-  const host=online==='host';$('lStart').hidden=!host;renderDiff();
-  $('lMsg').textContent=host?(players.length>1?'みんなそろったら開店！':'友達の入店を待っています…（ひとりでも開店できます）'):'店長の開店を待っています…';
+  const host=online==='host';$('lStart').hidden=!host;renderDiff();renderCust();
+  $('lMsg').textContent=(host?(players.length>1?'みんなそろったら開店！':'友達の入店を待っています…（ひとりでも開店できます）'):'店長の開店を待っています…')
+    +(custMode==='human'&&slotPeers.filter(Boolean).length<2?'　※ひとりのときは注文も料理も自分でします':'');
 }
+// お客さん：ロビーの「お客さん」設定。決めるのは店長、参加する人は「客をやりたい」で手をあげられる
+let hostWants=[];
+function wantSlots(){return online==='host'?[1,2,3].filter(i=>slotPeers[i]&&remote[slotPeers[i]]&&remote[slotPeers[i]].w===1):hostWants}
+function renderCust(){
+  const host=online==='host',h=custMode==='human',wn=wantSlots();
+  setOn($('lCust'),b=>b.dataset.c===custMode);[...$('lCust').children].forEach(b=>b.disabled=!host);
+  $('lWhoRow').hidden=!h;
+  const box=$('lWho');box.textContent='';
+  for(let i=0;i<4;i++){if(!slotPeers[i])continue;const b=document.createElement('button');b.dataset.w=i;b.textContent=(names[i]||'職人')+(wn.includes(i)?' ✋':'');box.append(b)}
+  const r=document.createElement('button');r.dataset.w='r';r.textContent='🎲 ランダム';box.append(r);
+  setOn(box,b=>String(custWho)===b.dataset.w);[...box.children].forEach(b=>b.disabled=!host);
+  const w=$('lWant');w.hidden=!(h&&online==='client');w.classList.toggle('on',iWant);w.textContent=iWant?'✋ 客をやりたい（取り消す）':'✋ 客をやりたい';
+}
+$('lCust').onclick=e=>{const c=e.target.dataset&&e.target.dataset.c;if(!c||online!=='host'||state!=='lobby')return;custMode=c;refreshLobby()};
+$('lWho').onclick=e=>{const w=e.target.dataset&&e.target.dataset.w;if(w==null||online!=='host'||state!=='lobby')return;custWho=w==='r'?'r':+w;refreshLobby()};
+$('lWant').onclick=()=>{iWant=!iWant;if(nr)nr.presence({w:iWant?1:0}).catch(()=>{});renderCust()};
 async function leaveOnline(msg){
   const r=nr;nr=null;online=null;players=[];
   if(r)r.leave().catch(()=>{});
@@ -1077,6 +1263,8 @@ addEventListener('keydown',e=>{
   if(state==='play'&&GAME.includes(e.code))e.preventDefault();
   if(!online&&e.code==='Escape'&&state==='play'){state='pause';show('pause');return}
   if(!online&&e.code==='Escape'&&state==='pause'){state='play';show(null);return}
+  // お客さん：数字キーで注文、Q で財布アップ
+  if(state==='play'&&!e.repeat){const m=/^(?:Digit|Numpad)(\d)$/.exec(e.code);if(m){buy(SHOPK[(+m[1]+9)%10]);return}if(e.code==='KeyQ'){walletUp();return}}
   if(!e.repeat)pressed.add(e.code);keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
