@@ -306,17 +306,20 @@ const COOKER={R:1,Y:1,F:1};
 /* むずかしさ。かんたん＝これまでのバランス。
    ot 注文の待ち時間 / sp 注文が来る間隔 / add 同時に並ぶ注文の上限＋ / at メニューが増えるまでの時間 / burn こげ・のび・かぴかぴまでの時間 / pen 帰られたときの減点 */
 const DIFF=[
-  {name:'かんたん',  ot:1,  sp:1,  add:0,at:1,  burn:1,  pen:10,multi:0,  most:1},
-  {name:'ふつう',    ot:.8, sp:.8, add:1,at:.7, burn:.85,pen:10,multi:.2, most:2},
-  {name:'むずかしい',ot:.65,sp:.65,add:1,at:.5, burn:.7, pen:15,multi:.35,most:3},
-  {name:'鬼',        ot:.5, sp:.5, add:2,at:.3, burn:.6, pen:20,multi:.5, most:3}];
+  {name:'かんたん',  ot:1,  sp:1,  add:0,at:1,  burn:1,  pen:10,multi:0,  most:1, cr:.8, ccd:1.2, c0:15,md:5},
+  {name:'ふつう',    ot:.8, sp:.8, add:1,at:.7, burn:.85,pen:10,multi:.2, most:2, cr:1,  ccd:1,   c0:20,md:6},
+  {name:'むずかしい',ot:.65,sp:.65,add:1,at:.5, burn:.7, pen:15,multi:.35,most:3, cr:1.25,ccd:.8, c0:30,md:7},
+  {name:'鬼',        ot:.5, sp:.5, add:2,at:.3, burn:.6, pen:20,multi:.5, most:3, cr:1.5, ccd:.65,c0:40,md:8}];
+// お客さんが人のとき：cr コインのたまる速さと上限の倍率 / ccd 次に頼めるまでの時間の倍率 / c0 最初のコイン / md 同時に待たせられる料理の数
 // multi 1人で何品もまとめて頼むお客さんの割合 / most 1人が頼む最大の品数
 /* お客さん：注文モード。[必要コイン, 次に頼めるまでの秒数]。手間のかかる品ほど高く、間隔も長い */
 const SHOP={pudding:[6,4],maguro:[10,6],salmon:[10,6],karaage:[14,8],potato:[14,8],ikura:[16,9],negitoro:[16,9],ramen:[20,11],udon:[20,11],ebiten:[22,12]};
 const SHOPK=Object.keys(SHOP);
 // 財布：レベルごとに [1秒にたまるコイン, ためられる上限, 次のレベルにするコイン]
-const WALLET=[[1.2,40,30],[1.8,70,60],[2.5,110,100],[3.3,160,0]];
-const MAXDISH=6;   // 同時に待たせられる料理の数
+const WALLET=[[1.7,50,35],[2.5,90,70],[3.4,140,120],[4.5,200,0]];
+// 今のむずかしさでの財布 [1秒にたまるコイン, 上限, 次のレベルにするコイン]
+const wal=()=>{const w=WALLET[wlv],c=D().cr;return[+(w[0]*c).toFixed(1),Math.round(w[1]*c),w[2]]};
+const maxDish=()=>D().md;
 let coins=0,wlv=0,cds={};
 // お客さん：custMode 'cpu'（自動で注文）か 'human'（人がコインで注文）
 // custWho だれが客か（ふたり：0/1、オンライン：番号）。'r' はランダム。custSlot は今回の客（-1 は客役なし＝ひとりで注文も料理も）
@@ -352,7 +355,7 @@ function mk(slot){const s=SPAWN[slot];return{slot,x:s[0],y:s[1],tx:s[0],ty:s[1],
 function initWorld(){
   grid=MAP.map(r=>[...r].map(t=>({t,item:null,st:'idle',tm:0,sv:0})));
   orders=[];score=0;timeLeft=ROUND;nextOrder=1;ready=1.6;delivered=0;failed=0;lastOrdersKey='x';
-  coins=10;wlv=0;cds={};
+  coins=D().c0;wlv=0;cds={};
 }
 // お客さん：コインを使って1品注文する
 // 参加者（客）の注文は店長へ送る。店長は remote=true で呼ぶ（メッセージは客本人にだけ出す）
@@ -364,16 +367,16 @@ function buy(k,remoteCust){
   const [cost,cd]=SHOP[k],r=RECIPES[k];
   if((cds[k]||0)>0){fx('',`${r.name}はあと${Math.ceil(cds[k])}秒で頼めるよ`);return}
   if(coins<cost){fx('',`コインが足りないよ（${cost}🪙）`);return}
-  if(dishesLeft()>=MAXDISH){fx('','注文がいっぱい！先に作って届けてもらおう');return}
+  if(dishesLeft()>=maxDish()){fx('','注文がいっぱい！先に作って届けてもらおう');return}
   if(online==='client'){sendBuy(k);return}
-  coins-=cost;cds[k]=cd;
+  coins-=cost;cds[k]=cd*D().ccd;
   const n=players.length,tm=Math.round(r.time*(n===1?1.3:n===2?1.12:1)*D().ot);
   orders.push({ids:[k],done:[0],t:tm,max:tm,uid:++uidSeq});actor=null;fx('order',`${r.name}の注文が入った！`+(custSlot>=0?'':` -${cost}🪙`),true);
 }
 function walletUp(remoteCust){
   if(state!=='play'||ready>0||autoOrders)return;
   if(!remoteCust&&!canShop())return;
-  actor=remoteCust?{remote:true,slot:custSlot}:null;const w=WALLET[wlv];
+  actor=remoteCust?{remote:true,slot:custSlot}:null;const w=wal();
   if(!w[2]){fx('','財布はもう最大だよ');return}
   if(coins<w[2]){fx('',`財布アップには ${w[2]}🪙 いるよ`);return}
   if(online==='client'){sendBuy('W');return}
@@ -555,7 +558,7 @@ function update(dt){
   timeLeft-=dt;if(timeLeft<=0){timeLeft=0;end();return}
   const el=ROUND-timeLeft,n=players.length,dd=D();
   // お客さん：お客さんが人なら注文は自動で来ない。コインがたまり、ボタンの待ち時間が減る
-  if(!autoOrders){const w=WALLET[wlv];coins=Math.min(w[1],coins+w[0]*dt);for(const k in cds)cds[k]=Math.max(0,cds[k]-dt)}
+  if(!autoOrders){const w=wal();coins=Math.min(w[1],coins+w[0]*dt);for(const k in cds)cds[k]=Math.max(0,cds[k]-dt)}
   else nextOrder-=dt;
   const cap=Math.min(6,3+Math.ceil(n/2)+dd.add),left=dishesLeft();
   if(autoOrders&&((nextOrder<=0&&left<cap&&orders.length<6)||orders.length===0)){
@@ -828,13 +831,13 @@ function hud(){
   const shopOn=canShop()&&state!=='title'&&state!=='lobby';$('shop').hidden=!shopOn;
   document.body.classList.toggle('custview',!!online&&custSlot>=0&&me===custSlot&&state==='play'&&!autoOrders);
   if(shopOn){
-  const w=WALLET[wlv];$('coins').textContent=Math.floor(coins);$('cMax').textContent=' / '+w[1];
+  const w=wal();$('coins').textContent=Math.floor(coins);$('cMax').textContent=' / '+w[1];
   $('cBar').style.width=coins/w[1]*100+'%';$('cRate').textContent=`財布Lv${wlv+1}　+${w[0]}/秒`;
   const up=$('wUp');up.textContent=w[2]?`財布アップ ${w[2]}🪙`:'財布 最大';up.disabled=state!=='play'||!w[2]||coins<w[2];
-  const full=dishesLeft()>=MAXDISH;
-  for(const b of shopBtns){const k=b.dataset.k,[cost,cd]=SHOP[k],left=cds[k]||0;
+  const full=dishesLeft()>=maxDish();
+  for(const b of shopBtns){const k=b.dataset.k,[cost,cd0]=SHOP[k],cd=cd0*D().ccd,left=cds[k]||0;
     b.disabled=state!=='play'||left>0||coins<cost||full;b.classList.toggle('poor',coins<cost);
-    b.querySelector('.cd').style.width=(left>0?left/cd*100:0)+'%'}
+    b.querySelector('.cd').style.width=(left>0?Math.min(1,left/cd)*100:0)+'%'}
   }
   [...$('orders').querySelectorAll('.bar i')].forEach((b,i)=>{const o=orders[i];if(!o)return;const p=Math.max(0,o.t/o.max);b.style.width=p*100+'%';b.style.background=p<.25?'#d6402f':p<.5?'#e6a23a':'#3a9a4a'});
 }
@@ -862,6 +865,7 @@ function renderModeSel(){
   $('msNote').textContent=!h?'いつもどおり、お客さんの注文が自動で入ります。'
     :two?'客の人は数字キー1〜0かマウスでコインを使って注文。料理の人はWASDか矢印キーで動きます。'
     :'注文も料理も自分でします。たまったコインで注文ボタン（1〜0キー）を押そう。';
+  if(h)$('msNote').textContent+='（むずかしいほど、客のコインが速くたまり、たくさん注文できます）';
 }
 $('msCust').onclick=e=>{const c=e.target.dataset&&e.target.dataset.c;if(!c)return;custMode=c;renderModeSel()};
 $('msSide').onclick=e=>{const w=e.target.dataset&&e.target.dataset.w;if(w==null)return;custWho=w==='r'?'r':+w;renderModeSel()};
@@ -1181,7 +1185,7 @@ function applySnap(s){
     const ids=o[0].split(',').slice(0,3),dn=String(o[4]||'');
     if(!ids.length||!ids.every(k=>Object.hasOwn(RECIPES,k)))return null;
     return{ids,done:ids.map((_,i)=>dn[i]==='1'?1:0),t:+o[1]||0,max:+o[2]||1,uid:String(o[3])};
-  }).filter(Boolean).slice(0,6);
+  }).filter(Boolean).slice(0,8);
   const old=new Map(players.map(p=>[p.slot,p]));
   players=(Array.isArray(s.pl)?s.pl:[]).filter(a=>Array.isArray(a)&&a[0]>=0&&a[0]<4).map(a=>{
     const sl=a[0]|0,p=old.get(sl)||mk(sl),fresh=!old.has(sl);
