@@ -45,7 +45,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "M PLUS Rounde
 .empty{opacity:.6;align-self:center;font-size:14px}
 .stage{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 10px 0 #0002,0 0 0 6px var(--ai)}
 canvas{display:block;width:100%;height:auto;background:#e9dcc3}
-#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#000c;color:#fff;padding:6px 16px;border-radius:999px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+#toast{position:absolute;left:50%;top:11.5%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
+#toast .tm{background:#000c;color:#fff;padding:5px 16px;border-radius:999px;font-size:15px;white-space:nowrap;transition:opacity .3s;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+#toast .tm.bad{background:#c0392bee;font-weight:800}#toast .tm.ok{background:#2e7d3ee6}#toast .tm.go{opacity:0}
 .ov{position:absolute;inset:0;background:#1f3550e8;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;gap:10px;overflow:auto}
 .ov[hidden]{display:none}
 .ov h2{margin:0;font-size:clamp(26px,5vw,46px);line-height:1.05}
@@ -74,6 +76,9 @@ input:focus-visible{outline:3px solid #ffd54a}
 .diff button{min-height:38px;font-size:15px;padding:4px 14px;background:#ffffff22;box-shadow:0 3px 0 #0003}
 .diff button.on{background:#ffd54a;color:#1f3550}
 .diff button:disabled{opacity:.55;cursor:default}
+.stNote{margin:0;font-size:13px;opacity:.9}
+.bd{border-collapse:collapse;font-size:14px;margin:0 auto;min-width:260px}.bd td{padding:2px 10px}.bd td:last-child{text-align:right;font-weight:800}
+.bd tr.minus td:last-child{color:#ff9b8a}.bd tr.plus td:last-child{color:#ffd54a}.bd tr.sum td{border-top:2px solid #fff6;font-size:16px}
 .diff button.on:disabled{opacity:1}
 .rk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;max-width:720px}
 .rk section{background:#ffffff14;border-radius:10px;padding:8px}
@@ -160,6 +165,9 @@ body.portrait #wallet{min-width:104px;padding:3px 8px}
       <p class="keys">1P：<kbd>WASD</kbd>移動 <kbd>Space</kbd>持つ/置く <kbd>F</kbd>長押しで切る　2P：<kbd>矢印</kbd>移動 <kbd>Enter</kbd>持つ/置く <kbd>右Shift</kbd>切る<br><kbd>Esc</kbd>一時停止　スマホは画面下のボタンで操作</p>
     </div>
     <div class="ov" id="modeSel" hidden>
+      <h2>ステージ</h2>
+      <div class="diff" id="msStage"></div>
+      <p class="stNote" id="msStNote"></p>
       <h2>お客さんはだれ？</h2>
       <div class="diff" id="msCust"><button data-c="cpu">CPU（自動で注文が来る）</button><button data-c="human">人が注文する</button></div>
       <div class="row" id="msSideRow"><span class="field" id="msSideLbl">客をやる人</span><div class="diff" id="msSide"></div></div>
@@ -172,6 +180,7 @@ body.portrait #wallet{min-width:104px;padding:3px 8px}
       <div class="stars" id="stars">★★★</div>
       <div class="resScore"><small id="resDiff"></small><span><b id="resScore">0</b> 枚</span></div>
       <p id="resText"></p>
+      <table id="resBd" class="bd"></table>
       <p id="newRec" class="newrec"></p>
       <p id="resRankTitle" class="rkTitle"></p>
       <ol id="resRank" class="rl big podium"></ol>
@@ -194,6 +203,8 @@ body.portrait #wallet{min-width:104px;padding:3px 8px}
       <p>このコードを友達に伝えてね（最大6人）</p>
       <ul id="lList"></ul>
       <div class="row"><span class="field">むずかしさ</span><div class="diff" id="dLobby"></div></div>
+      <div class="row"><span class="field">ステージ</span><div class="diff" id="lStage"></div></div>
+      <p class="stNote" id="lStNote"></p>
       <div class="row"><span class="field">お客さん</span><div class="diff" id="lCust"><button data-c="cpu">CPU</button><button data-c="human">人</button></div></div>
       <div class="row" id="lWhoRow" hidden><span class="field">客をやる人</span><div class="diff" id="lWho"></div></div>
       <button id="lWant" class="alt" hidden>✋ 客をやりたい</button>
@@ -282,6 +293,43 @@ const MAP=[
 "#.........#...#",
 "#XDDDD#ZU######"];
 const COLS=15,ROWS=9,TS=64,ROUND=180;
+/* ステージ。star むずかしさの★ / bonus 最後に売上へ足すボーナスの割合 / hot 揚場の列 / spawn 最初の立ち位置
+   ギミック：< > 動く歩道（乗ると流される） / a b からくり仕切り（12秒ごとに a と b が入れかわって開け閉めする） / dark 停電（ときどき真っ暗になる） */
+const BASE_LBL=[['にぎり・軍艦',2.6,6.9],['麺場・デザート',7.3,6.9],['ホット',12.5,2.6],['（揚場）',12.5,3.0]];
+const STAGES=[
+  {name:'本店',star:1,bonus:0,map:MAP,hot:c=>c>10,lane:4,lbl:BASE_LBL,note:'いつものお店。ギミックなし'},
+  {name:'港の市場店',star:2,bonus:.15,hot:c=>c>10,lane:4,lbl:BASE_LBL,note:'動く歩道（矢印の床）に乗ると流される',
+   map:["#TSRR#MOYY#GEH#",
+        "B.........#...F",
+        "B.<<<<<<<.#...F",
+        "N...#B#QW.#...#",
+        "I.>>>>>>>>>>..#",
+        "K.........#...P",
+        "P..<<<<<<.#...X",
+        "#.........#...#",
+        "#XDDDD#ZU######"]},
+  {name:'雷雨の夜店',star:3,bonus:.3,hot:c=>c<4,lane:11,dark:1,note:'ときどき停電！自分のまわりしか見えなくなる（左右が反対のお店）',
+   lbl:[['にぎり・軍艦',12.4,6.9],['麺場・デザート',7.7,6.9],['ホット',2.5,2.6],['（揚場）',2.5,3.0]],
+   spawn:[[11.5,5.5],[7.5,5.5],[2.5,4.5],[9.5,1.5],[6.5,2.5],[2.5,7.5]],
+   map:MAP.map(r=>[...r].reverse().join(''))},
+  {name:'からくり屋敷店',star:4,bonus:.5,hot:c=>c>10,lane:4,lbl:BASE_LBL,note:'仕切りが12秒ごとに動いて、通れる道が変わる',
+   spawn:[[3.5,5.5],[7.5,5.5],[12.5,4.5],[3.5,1.5],[8.5,2.5],[12.5,7.5]],
+   map:["#TSRR#MOYY#GEH#",
+        "B....b....#...F",
+        "B....b....#...F",
+        "N...#B#QW.#...#",
+        "I.....a...b...#",
+        "K....a....#...P",
+        "P....a....#...X",
+        "#.........a...#",
+        "#XDDDD#ZU######"]}];
+const FLOW={'<':-1,'>':1},DOOR={a:1,b:1};
+let stage=0,prefStage=0;try{const v=localStorage.getItem('sushiStage');if(v!==null&&+v>=0&&+v<STAGES.length)prefStage=stage=+v|0}catch(e){}
+const ST=()=>STAGES[stage]||STAGES[0];
+// 停電：始まって20秒から、30秒ごとに7秒間
+const isDark=()=>!!ST().dark&&(state==='play'||state==='pause')&&ready<=0&&(()=>{const el=ROUND-timeLeft;return el>=20&&(el-20)%30<7})();
+// からくり仕切り：12秒ごとに入れかわる。0 のとき a が閉まる
+const doorPhase=()=>Math.floor((ROUND-timeLeft)/12)%2;
 const JP={rice:'シャリ',tuna:'マグロ',salmon:'サーモン',nori:'のり',ikura:'いくら',negitoro:'ネギトロ',ramen:'中華麺',udon:'うどん',shoyu:'スープ',dashi:'だし',pudding:'プリン',karaage:'唐揚げ',ebi:'えび',potato:'ポテト',burnt:'こげ',soggy:'のびた麺'};
 const COL={rice:'#a89a80',tuna:'#d9304a',salmon:'#f07a3a',nori:'#24402c',ikura:'#e8561e',negitoro:'#d77a92',ramen:'#c9a227',udon:'#9c9483',shoyu:'#7a4a22',dashi:'#b98a2e',pudding:'#d9a21a',karaage:'#a0601e',ebi:'#e0603a',potato:'#c99a2a'};
 const SRC={T:'tuna',S:'salmon',N:'nori',I:'ikura',K:'negitoro',M:'ramen',O:'udon',Q:'shoyu',W:'dashi',Z:'pudding',G:'karaage',E:'ebi',H:'potato'};
@@ -354,11 +402,35 @@ const touch={x:0,y:0,chop:false,pick:false};
 const keyOf=a=>[...a].sort().join('+');
 const clean=(s,n=10)=>String(s==null?'':s).replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁯]/g,'').trim().slice(0,n)||'職人';
 function ing(n){return{kind:'ing',name:n,cut:false,prog:0}}
-function mk(slot){const s=SPAWN[slot];return{slot,x:s[0],y:s[1],tx:s[0],ty:s[1],dx:0,dy:1,hold:null,color:PCOL[slot],chop:false,ca:0,bob:0,name:'',remote:false,peer:null,lastP:0}}
+let bd={food:0,tip:0,set:0,pen:0,stage:0},lastCount=0;   // bd 点数の内訳
+function buildGrid(){
+  grid=ST().map.map(r=>[...r].map(t=>({t,item:null,st:'idle',tm:0,sv:0,op:t==='b'})));
+}
+// 歩ける床か（動く歩道と、開いている仕切りも歩ける）
+const walkable=cell=>cell.t==='.'||!!FLOW[cell.t]||(!!DOOR[cell.t]&&cell.op);
+// からくり仕切りを動かす（店長／ひとりのときだけ。人が立っている仕切りは、どくまで閉まらない）
+function updateDoors(){
+  if(!grid.some(r=>r.some(c=>DOOR[c.t])))return;
+  const ph=doorPhase();let moved=false;
+  grid.forEach((row,r)=>row.forEach((c,ci)=>{
+    if(!DOOR[c.t])return;const want=(c.t==='a')===(ph===1);
+    if(want===c.op)return;
+    if(!want&&players.some(p=>Math.abs(p.x-(ci+.5))<.8&&Math.abs(p.y-(r+.5))<.8))return;
+    c.op=want;moved=true;
+  }));
+  if(moved){actor=null;fx('trash','',true)}
+}
+// 動く歩道：乗っている人を流す
+function flowPush(p,dt){
+  const c=Math.floor(p.x),r=Math.floor(p.y),cell=grid[r]&&grid[r][c];if(!cell||!FLOW[cell.t])return;
+  const nx=p.x+FLOW[cell.t]*1.7*dt;if(!hit(nx,p.y,.3))p.x=nx;
+}
+function mk(slot){const s=(ST().spawn||SPAWN)[slot];return{slot,x:s[0],y:s[1],tx:s[0],ty:s[1],dx:0,dy:1,hold:null,color:PCOL[slot],chop:false,ca:0,bob:0,name:'',remote:false,peer:null,lastP:0}}
 
 function initWorld(){
-  grid=MAP.map(r=>[...r].map(t=>({t,item:null,st:'idle',tm:0,sv:0})));
+  buildGrid();
   orders=[];score=0;timeLeft=ROUND;nextOrder=1;ready=1.6;delivered=0;failed=0;lastOrdersKey='x';
+  bd={food:0,tip:0,set:0,pen:0,stage:0};lastCount=0;$('toast').textContent='';
   coins=D().c0;wlv=0;cds={};
 }
 // お客さん：コインを使って1品注文する
@@ -413,21 +485,27 @@ const sfx={pick:()=>tone(560,.07),place:()=>tone(380,.07),chop:()=>tone(1200,.03
   ok:()=>{tone(660,.1);tone(880,.1,'square',.06,.1);tone(1320,.25,'square',.06,.2)},bad:()=>tone(150,.3,'sawtooth',.07),trash:()=>tone(220,.12,'triangle'),start:()=>tone(440,.12,'triangle'),order:()=>tone(990,.08,'sine',.08)};
 
 let toastT;
-function toast(m){const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>t.style.opacity=0,1300)}
+// メッセージは上書きせずに積み重ねる（最大3つ）。こげた・帰ったなどの注意は赤で長めに出す
+function toast(m,kind){
+  const box=$('toast'),el=document.createElement('div');el.className='tm'+(kind==='bad'?' bad':kind==='ok'?' ok':'');el.textContent=m;
+  const same=[...box.children].find(x=>x.textContent===m);if(same)same.remove();
+  box.append(el);while(box.children.length>3){const old=[...box.children].find(x=>x!==el&&!x.classList.contains('bad'))||box.firstChild;old.remove()}
+  setTimeout(()=>{el.classList.add('go');setTimeout(()=>el.remove(),300)},kind==='bad'?3200:1800);
+}
 // 音とメッセージ：操作した本人（all なら全員）に届ける
 function fx(snd,msg,all){
-  if(all||!actor||!actor.remote){if(snd)sfx[snd]();if(msg)toast(msg);if(snd==='ok')flash=.4}
+  if(all||!actor||!actor.remote){if(snd)sfx[snd]();if(msg)toast(msg,snd);if(snd==='ok')flash=.4}
   if(online==='host'){evs.push([++evSeq,all?-1:(actor?actor.slot:-1),msg||'',snd||'']);if(evs.length>8)evs.shift()}
 }
 
 /* ---------- 物理 ---------- */
-function solid(c,r){return c<0||r<0||c>=COLS||r>=ROWS||grid[r][c].t!=='.'}
+function solid(c,r){return c<0||r<0||c>=COLS||r>=ROWS||!walkable(grid[r][c])}
 function hit(x,y,rad){
   for(let r=Math.floor(y-rad);r<=Math.floor(y+rad);r++)for(let c=Math.floor(x-rad);c<=Math.floor(x+rad);c++)
     if(solid(c,r)){const nx=Math.max(c,Math.min(x,c+1)),ny=Math.max(r,Math.min(y,r+1));if((x-nx)**2+(y-ny)**2<rad*rad)return true}
   return false;
 }
-function target(p){const c=Math.floor(p.x)+p.dx,r=Math.floor(p.y)+p.dy;if(c<0||r<0||c>=COLS||r>=ROWS)return null;return grid[r][c].t==='.'?null:{c,r,cell:grid[r][c]}}
+function target(p){const c=Math.floor(p.x)+p.dx,r=Math.floor(p.y)+p.dy;if(c<0||r<0||c>=COLS||r>=ROWS)return null;const cell=grid[r][c];return walkable(cell)||DOOR[cell.t]?null:{c,r,cell}}
 
 /* ---------- 盛りつけ ---------- */
 function addToPlate(pl,it){
@@ -503,11 +581,12 @@ function deliver(p){
   let o=null,k=-1;
   if(id)for(const q of orders){const j=q.ids.findIndex((x,i)=>x===id&&!q.done[i]);if(j>=0&&(!o||q.t<o.t)){o=q;k=j}}
   if(!o){fx('bad',id?'その注文は入ってないよ':'まだ完成してないよ');return}
-  const r=RECIPES[id],tip=Math.round(r.price*.6*o.t/o.max);let gain=r.price+tip,msg=`${r.name} おとどけ！ +${gain}`;
-  o.done[k]=1;delivered++;p.hold=null;
+  // 代金＋早く出すほど多いチップ（待ち時間の残りに応じて、代金の最大60%）
+  const r=RECIPES[id],tip=Math.round(r.price*.6*o.t/o.max);let gain=r.price+tip,msg=`${r.name} おとどけ！ +${gain}`+(tip>0?`（チップ${tip}）`:'');
+  o.done[k]=1;delivered++;p.hold=null;bd.food+=r.price;bd.tip+=tip;
   if(o.done.every(Boolean)){
     orders.splice(orders.indexOf(o),1);
-    if(o.ids.length>1){const b=15*(o.ids.length-1);gain+=b;msg=`${o.ids.length}品そろった！ +${gain}（ボーナス${b}）`}
+    if(o.ids.length>1){const b=15*(o.ids.length-1);gain+=b;bd.set+=b;msg=`${o.ids.length}品そろった！ +${gain}（ボーナス${b}）`}
   }else msg+=`　あと${o.done.filter(x=>!x).length}品`;
   score+=gain;fx('ok',msg,true);
 }
@@ -559,8 +638,12 @@ function syncRemote(p,act,dt){
 function update(dt){
   belt+=dt;flash=Math.max(0,flash-dt);
   if(ready>0){ready-=dt;for(const p of players)if(p.remote)syncRemote(p,false,dt);pressed.clear();touch.pick=false;return}
+  const wasDark=isDark();
   timeLeft-=dt;if(timeLeft<=0){timeLeft=0;end();return}
   const el=ROUND-timeLeft,n=players.length,dd=D();
+  updateDoors();
+  if(isDark()&&!wasDark){actor=null;fx('bad','⚡ 停電！まわりしか見えないよ',true)}
+  countdown();
   // お客さん：お客さんが人なら注文は自動で来ない。コインがたまり、ボタンの待ち時間が減る
   if(!autoOrders){const w=wal();coins=Math.min(w[1],coins+w[0]*dt);for(const k in cds)cds[k]=Math.max(0,cds[k]-dt)}
   else nextOrder-=dt;
@@ -585,7 +668,7 @@ function update(dt){
     nextOrder=Math.max(6,16-el/25)/(1+.3*(n-1))*dd.sp*(1+.6*(size-1));
   }
   for(const o of orders)o.t-=dt;
-  for(let i=orders.length-1;i>=0;i--)if(orders[i].t<=0){orders.splice(i,1);failed++;score=Math.max(0,score-dd.pen);actor=null;fx('bad','お客さんが帰っちゃった… -'+dd.pen,true)}
+  for(let i=orders.length-1;i>=0;i--)if(orders[i].t<=0){orders.splice(i,1);failed++;const was=score;score=Math.max(0,score-dd.pen);bd.pen+=was-score;actor=null;fx('bad','お客さんが帰っちゃった… -'+dd.pen,true)}
   for(const row of grid)for(const c of row){
     if(c.t==='R'){
       if(c.st==='cooking'){c.tm+=dt;if(c.tm>=COOK){c.st='done';c.tm=0;c.sv=3;actor=null;fx('done','',true)}}
@@ -599,7 +682,7 @@ function update(dt){
   for(const p of players){
     if(p.remote){syncRemote(p,true,dt);continue}
     const inp=inputFor(p.slot);
-    move(p,inp,dt);
+    move(p,inp,dt);flowPush(p,dt);
     if(inp.pick)interact(p);
     doChop(p,inp.chop,dt);
   }
@@ -700,7 +783,23 @@ function ring(x,y,r,p,col){g.lineWidth=5;g.strokeStyle='#0003';g.beginPath();g.a
 
 function drawTile(c,r,cell){
   const x=c*TS,y=r*TS,t=cell.t;
-  if(t==='.'){const hot=c>10;g.fillStyle=hot?((c+r)%2?'#e8d0bd':'#e0c4ae'):(c+r)%2?'#e9dcc3':'#e2d3b6';g.fillRect(x,y,TS,TS);return}
+  if(t==='.'||FLOW[t]||DOOR[t]){const hot=ST().hot(c);g.fillStyle=hot?((c+r)%2?'#e8d0bd':'#e0c4ae'):(c+r)%2?'#e9dcc3':'#e2d3b6';g.fillRect(x,y,TS,TS)}
+  if(t==='.')return;
+  if(FLOW[t]){
+    // 動く歩道：流れる向きに矢印が動く
+    g.fillStyle='#7d8c99';g.fillRect(x,y+6,TS,TS-12);g.fillStyle='#c9d6e0';
+    const d=FLOW[t];g.save();g.beginPath();g.rect(x,y+6,TS,TS-12);g.clip();
+    for(let i=-1;i<3;i++){const xx=x+((i*32+belt*1.7*TS*d)%TS+TS)%TS;g.beginPath();g.moveTo(xx-d*8,y+20);g.lineTo(xx+d*8,y+32);g.lineTo(xx-d*8,y+44);g.closePath();g.fill()}
+    g.restore();return;
+  }
+  if(DOOR[t]){
+    // からくり仕切り：閉まっているときは板。動く2秒前から点滅
+    const el=ROUND-timeLeft,soon=state==='play'&&el%12>10&&Math.floor(belt*6)%2;
+    if(cell.op){g.strokeStyle=soon?'#d6402f':'#8a5a3266';g.lineWidth=3;g.setLineDash([6,5]);g.strokeRect(x+4,y+4,TS-8,TS-8);g.setLineDash([]);return}
+    g.fillStyle=soon?'#d6402f':'#6d3b2a';g.fillRect(x+3,y+3,TS-6,TS-6);g.fillStyle='#8c5440';
+    for(let k=0;k<3;k++)g.fillRect(x+8,y+9+k*17,TS-16,10);
+    g.fillStyle='#ffd54a';g.font='800 13px "M PLUS Rounded 1c",sans-serif';g.textAlign='center';g.fillText(t==='a'?'壱':'弐',x+TS/2,y+TS/2+5);return;
+  }
   if(t==='D'){
     g.fillStyle='#4a4f57';g.fillRect(x,y,TS,TS);g.fillStyle='#6b717b';
     for(let i=-1;i<5;i++){const xx=x+((i*16+belt*40)%TS+TS)%TS;g.fillRect(xx,y+6,6,TS-12)}
@@ -789,6 +888,10 @@ function draw(){
   drawWorld();
   if(zoom){g.restore();drawEdgeMarks()}
   if(flash>0){g.fillStyle=`rgba(255,213,74,${flash})`;g.fillRect(0,0,cv.width,cv.height)}
+  // ラスト10秒：大きな数字
+  if(state==='play'&&ready<=0&&timeLeft>0&&timeLeft<=10){const s=Math.ceil(timeLeft),f=timeLeft%1;
+    g.save();g.globalAlpha=.35+.5*f;g.fillStyle=s<=3?'#d6402f':'#1f3550';g.font=`800 ${Math.round((zoom?110:170)*(1+.25*f))}px "M PLUS Rounded 1c",sans-serif`;g.textAlign='center';g.textBaseline='middle';
+    g.lineWidth=8;g.strokeStyle='#fff';g.strokeText(s,cv.width/2,cv.height/2);g.fillText(s,cv.width/2,cv.height/2);g.restore()}
   if(state==='play'&&ready>0){g.fillStyle='#0007';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#fff';g.font=`800 ${zoom?44:64}px "M PLUS Rounded 1c",sans-serif`;g.textAlign='center';g.fillText(ready>.5?'いらっしゃいませ！':'スタート！',cv.width/2,cv.height/2+20)}
 }
 // 画面の外の機械ができあがった・こげそうなときは、端に矢印を出す
@@ -807,11 +910,20 @@ function drawEdgeMarks(){
 function drawWorld(){
   for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)drawTile(c,r,grid[r][c]);
   g.fillStyle='#1f3550';g.font='800 13px "M PLUS Rounded 1c",sans-serif';g.textAlign='center';
-  g.fillStyle='#ffd54a';g.fillText('特急レーン ➡',4*TS,8*TS+14);
+  g.fillStyle='#ffd54a';g.fillText('特急レーン ➡',ST().lane*TS,8*TS+14);
   g.fillStyle='#1f355033';g.font='800 22px "M PLUS Rounded 1c",sans-serif';
-  g.fillText('にぎり・軍艦',2.6*TS,6.9*TS);g.fillText('麺場・デザート',7.3*TS,6.9*TS);g.fillText('ホット',12.5*TS,2.6*TS);g.fillText('（揚場）',12.5*TS,3.0*TS);
+  for(const [s,lx,ly] of ST().lbl)g.fillText(s,lx*TS,ly*TS);
   if(state==='play'||state==='pause')for(const p of (online?players.filter(q=>q.slot===me):players)){const tg=target(p);if(tg){g.strokeStyle=p.color;g.lineWidth=4;g.setLineDash([8,6]);g.strokeRect(tg.c*TS+3,tg.r*TS+3,TS-6,TS-6);g.setLineDash([])}}
   [...players].sort((a,b)=>a.y-b.y).forEach(drawPlayer);
+  if(isDark())drawDark();
+}
+// 停電：人のまわりと、できあがり・こげそうな機械のランプだけ見える
+function drawDark(){
+  const dc=drawDark.c||(drawDark.c=document.createElement('canvas'));dc.width=COLS*TS;dc.height=ROWS*TS;
+  const d=dc.getContext('2d');d.fillStyle='#05070cf2';d.fillRect(0,0,dc.width,dc.height);d.globalCompositeOperation='destination-out';
+  for(const p of players){const x=p.x*TS,y=p.y*TS,R=TS*2.2,gr=d.createRadialGradient(x,y,R*.55,x,y,R);gr.addColorStop(0,'#000');gr.addColorStop(1,'#0000');d.fillStyle=gr;d.beginPath();d.arc(x,y,R,0,7);d.fill()}
+  g.drawImage(dc,0,0);
+  grid.forEach((row,r)=>row.forEach((c,ci)=>{if(COOKER[c.t]&&(c.st==='done'||c.st==='burnt')){g.fillStyle=c.st==='burnt'?'#ff4a3a':'#5cff7a';g.beginPath();g.arc(ci*TS+TS/2,r*TS+10,6,0,7);g.fill()}}));
 }
 
 /* ---------- HUD ---------- */
@@ -850,7 +962,7 @@ function hud(){
 /* ---------- 画面遷移 ---------- */
 const OV=['title','result','pause','net','lobby','rank','modeSel'];
 function show(id){OV.forEach(i=>$(i).hidden=i!==id)}
-function start(m){mode=m;online=null;diff=prefDiff;init();
+function start(m){mode=m;online=null;diff=prefDiff;stage=prefStage;init();
   // ふたりで客が人なら、1人が客・もう1人が料理（ランダムならここで決める）
   custSlot=mode===2?pickCust([0,1]):-1;
   if(custSlot>=0)players=players.filter(p=>p.slot!==custSlot);
@@ -858,7 +970,7 @@ function start(m){mode=m;online=null;diff=prefDiff;init();
 
 /* ---------- モード選択（お客さんはCPUか人か、だれが客か） ---------- */
 let selMode=1;
-function openModeSel(m){selMode=m;if(custWho!=='r'&&custWho>1)custWho='r';renderModeSel();show('modeSel')}
+function openModeSel(m){selMode=m;stage=prefStage;if(custWho!=='r'&&custWho>1)custWho='r';renderModeSel();renderStage();show('modeSel')}
 function setOn(box,f){[...box.children].forEach(b=>{const on=f(b);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})}
 function renderModeSel(){
   setOn($('msCust'),b=>b.dataset.c===custMode);
@@ -876,6 +988,26 @@ $('msCust').onclick=e=>{const c=e.target.dataset&&e.target.dataset.c;if(!c)retur
 $('msSide').onclick=e=>{const w=e.target.dataset&&e.target.dataset.w;if(w==null)return;custWho=w==='r'?'r':+w;renderModeSel()};
 $('msGo').onclick=()=>start(selMode);
 $('msBack').onclick=()=>show('title');
+
+/* ---------- ステージのボタン ---------- */
+const stNote=s=>`${'★'.repeat(s.star)}${'☆'.repeat(4-s.star)}　${s.note}　／　売上ボーナス ${s.bonus?'+'+Math.round(s.bonus*100)+'%':'なし'}`;
+function renderStage(){
+  for(const [id,nid,lock] of [['msStage','msStNote',false],['lStage','lStNote',online!=='host']]){
+    const box=$(id);
+    if(box.children.length!==STAGES.length){box.textContent='';STAGES.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s.name;b.dataset.s=i;box.append(b)})}
+    [...box.children].forEach((b,i)=>{b.classList.toggle('on',i===stage);b.setAttribute('aria-pressed',i===stage);b.disabled=lock});
+    $(nid).textContent=stNote(ST());
+  }
+}
+function pickStage(e,lobby){
+  const s=e.target.dataset&&e.target.dataset.s;if(s==null)return;
+  if(lobby&&(online!=='host'||state!=='lobby'))return;
+  stage=prefStage=+s;try{localStorage.setItem('sushiStage',stage)}catch(e){}
+  if(lobby){initWorld();buildPlayers()}
+  renderStage();
+}
+$('msStage').onclick=e=>pickStage(e,false);
+$('lStage').onclick=e=>pickStage(e,true);
 
 /* ---------- むずかしさのボタン ---------- */
 function renderDiff(){
@@ -969,7 +1101,8 @@ $('tName').oninput=()=>{$('nName').value=$('tName').value;try{localStorage.setIt
 
 function showResult(){
   // 人数が多いほど注文が多く来るので、星の基準も人数に合わせて上げる
-  const f=1+.3*(Math.max(1,players.length)-1),st=score>=360*f?3:score>=220*f?2:score>=100*f?1:0;
+  // 星はステージボーナスを足す前の売上で決める
+  const f=1+.3*(Math.max(1,players.length)-1),base=score-bd.stage,st=base>=360*f?3:base>=220*f?2:base>=100*f?1:0;
   const cat=online?'o':String(mode);
   const who=online?names.filter(Boolean).map(x=>clean(x)).join('・').slice(0,24):clean($('tName').value);
   // お客さんが人のときは別のあそび方なので、ランキングには入れない
@@ -977,7 +1110,8 @@ function showResult(){
   $('stars').textContent='★'.repeat(st)+'☆'.repeat(3-st);
   const catName=CATN[cat];
   $('resDiff').textContent=`売上（${D().name}・${catName}）`;$('resScore').textContent=score;
-  $('resText').textContent=`おとどけ ${delivered} 皿 / 帰ったお客さん ${failed} 人`;
+  $('resText').textContent=`${ST().name}　おとどけ ${delivered} 皿 / 帰ったお客さん ${failed} 人`;
+  showBreakdown();
   const localMsg=r.pos===0?'この端末の自己ベスト！':r.pos>0?`この端末で${r.pos+1}位`:'';
   if(human){
     $('newRec').textContent='';$('resRankTitle').textContent='お客さんが人のときは、ランキングに記録しません';
@@ -1013,8 +1147,21 @@ function showGlobalResult(cat,catName,who,localMsg){
     $('resBest').textContent=top?`👑 歴代最高記録：${top.n} ${top.s}枚`:'';
   }).catch(()=>{if(my!==resSeq)return;ol.textContent='';const e=document.createElement('li');e.className='gap';e.textContent='みんなのランキングを読み込めませんでした';ol.append(e)});
 }
-function end(){state='result';showResult()}
-function toTitle(){state='title';mode=1;custSlot=-1;diff=prefDiff;init();show('title');renderDiff();showTitleBest();lastOrdersKey='x'}
+// 結果画面：点数の内訳
+function showBreakdown(){
+  const tb=$('resBd');tb.textContent='';
+  const row=(a,b,cls)=>{const tr=document.createElement('tr'),x=document.createElement('td'),y=document.createElement('td');x.textContent=a;y.textContent=b;if(cls)tr.className=cls;tr.append(x,y);tb.append(tr)};
+  row('料理の代金','+'+bd.food);
+  row('早く出したチップ','+'+bd.tip);
+  if(bd.set)row('まとめ注文ボーナス','+'+bd.set);
+  if(bd.pen)row('帰ったお客さんの減点','−'+bd.pen,'minus');
+  row(`ステージボーナス（${ST().name} ${ST().bonus?'+'+Math.round(ST().bonus*100)+'%':'なし'}）`,'+'+bd.stage,'plus');
+  row('合計',score+'枚','sum');
+}
+function end(){bd.stage=Math.round(score*ST().bonus);score+=bd.stage;state='result';showResult()}
+// ラスト10秒のカウントダウン（音。数字は draw で出す）
+function countdown(){if(timeLeft>10||timeLeft<=0)return;const s=Math.ceil(timeLeft);if(s!==lastCount){lastCount=s;tone(s<=3?1175:880,.14,'sine',.1)}}
+function toTitle(){state='title';mode=1;custSlot=-1;diff=prefDiff;stage=prefStage;init();show('title');renderDiff();showTitleBest();lastOrdersKey='x'}
 $('b1').onclick=()=>openModeSel(1);$('b2').onclick=()=>openModeSel(2);
 $('again').onclick=()=>{if(online==='host')hostRound();else if(!online)start(mode)};
 $('toTitle').onclick=()=>{if(online==='host'){state='lobby';initWorld();custSlot=-1;buildPlayers();refreshLobby();show('lobby')}else if(online==='client')leaveOnline('');else toTitle()};
@@ -1151,7 +1298,9 @@ function snap(){
     sp:slotPeers,nm:names,pl:players.map(p=>[p.slot,+p.x.toFixed(2),+p.y.toFixed(2),p.dx,p.dy,enc(p.hold),p.chop?1:0]),
     it,rk,od:orders.map(o=>[o.ids.join(','),Math.round(o.t),o.max,o.uid,o.done.join('')]),ev:evs,
     // お客さん：お客さん（自動か、だれが客か、コイン、財布、ボタンの待ち時間）と、ロビーの設定
-    cu:[autoOrders?1:0,custSlot,Math.floor(coins),wlv,SHOPK.map(k=>+(cds[k]||0).toFixed(1))],cm:custMode,cw:custWho,wn:wantSlots()};
+    cu:[autoOrders?1:0,custSlot,Math.floor(coins),wlv,SHOPK.map(k=>+(cds[k]||0).toFixed(1))],cm:custMode,cw:custWho,wn:wantSlots(),
+    // ステージ、からくり仕切りの開け閉め、点数の内訳
+    sg:stage,gd:grid.flat().filter(c=>DOOR[c.t]).map(c=>c.op?1:0).join(''),bd:[bd.food,bd.tip,bd.set,bd.pen,bd.stage]};
 }
 
 // ---- 参加する人 ----
@@ -1178,13 +1327,16 @@ function applySnap(s){
   slotPeers=Array.isArray(s.sp)?s.sp.slice(0,MAXP):[];names=(Array.isArray(s.nm)?s.nm:[]).slice(0,MAXP).map(x=>clean(x));
   me=slotPeers.indexOf(myPeer);
   {const d=s.df|0;if(d>=0&&d<DIFF.length&&d!==diff){diff=d;renderDiff()}}
+  {const g2=s.sg|0;if(g2>=0&&g2<STAGES.length&&g2!==stage){stage=g2;buildGrid();renderStage()}}
+  {const gd=String(s.gd||''),ds=grid.flat().filter(c=>DOOR[c.t]);ds.forEach((c,i)=>c.op=gd[i]==='1')}
+  if(Array.isArray(s.bd)){const b=s.bd.map(x=>+x||0);bd={food:b[0],tip:b[1],set:b[2],pen:b[3],stage:b[4]}}
   score=+s.sc||0;timeLeft=+s.t||0;ready=+s.rd||0;delivered=+s.dl||0;failed=+s.fl||0;
   if(Array.isArray(s.cu)){autoOrders=!!s.cu[0];custSlot=Number.isInteger(s.cu[1])&&s.cu[1]<MAXP?s.cu[1]:-1;coins=+s.cu[2]||0;
     wlv=Math.min(WALLET.length-1,Math.max(0,s.cu[3]|0));const c=Array.isArray(s.cu[4])?s.cu[4]:[];SHOPK.forEach((k,i)=>cds[k]=+c[i]||0)}
   custMode=s.cm==='cpu'?'cpu':'human';custWho=Number.isInteger(s.cw)&&s.cw>=0&&s.cw<MAXP?s.cw:'r';
   hostWants=Array.isArray(s.wn)?s.wn.filter(Number.isInteger):[];
   for(const row of grid)for(const c of row)c.item=null;
-  for(const a of Array.isArray(s.it)?s.it:[]){const c=grid[a[0]]&&grid[a[0]][a[1]];if(c&&c.t!=='.')c.item=dec(a[2])}
+  for(const a of Array.isArray(s.it)?s.it:[]){const c=grid[a[0]]&&grid[a[0]][a[1]];if(c&&!walkable(c)&&!DOOR[c.t])c.item=dec(a[2])}
   for(const a of Array.isArray(s.rk)?s.rk:[]){const c=grid[a[0]]&&grid[a[0]][a[1]];if(c&&COOKER[c.t]){c.st=C2ST[a[2]]||'idle';c.tm=+a[3]||0;c.sv=+a[4]||0}}
   orders=(Array.isArray(s.od)?s.od:[]).filter(o=>Array.isArray(o)&&typeof o[0]==='string').map(o=>{
     const ids=o[0].split(',').slice(0,3),dn=String(o[4]||'');
@@ -1204,7 +1356,7 @@ function applySnap(s){
     if(!Array.isArray(e)||!(+e[0]>lastEv))continue;
     if(lastEv>=0&&(e[1]===-1||e[1]===me)){
       if(typeof e[3]==='string'&&Object.hasOwn(sfx,e[3]))sfx[e[3]]();
-      if(e[2])toast(String(e[2]).slice(0,60));
+      if(e[2])toast(String(e[2]).slice(0,60),e[3]);
       if(e[3]==='ok')flash=.4;
     }
   }
@@ -1223,8 +1375,9 @@ function clientStep(dt){
   belt+=dt;flash=Math.max(0,flash-dt);
   for(const p of players)if(p!==local){p.x+=(p.tx-p.x)*Math.min(1,dt*14);p.y+=(p.ty-p.y)*Math.min(1,dt*14);if(Math.abs(p.tx-p.x)>.01)p.bob+=dt*12}
   chopHeld=false;
+  if(state==='play'&&ready<=0)countdown();
   if(state==='play'&&local&&ready<=0){
-    const inp=inputFor(0);move(local,inp,dt);if(inp.pick)pickSeq++;chopHeld=inp.chop;
+    const inp=inputFor(0);move(local,inp,dt);flowPush(local,dt);if(inp.pick)pickSeq++;chopHeld=inp.chop;
     if(local.chop&&chopHeld){chopTick+=dt;if(chopTick>.12){chopTick=0;sfx.chop()}}
   }
   pressed.clear();touch.pick=false;
@@ -1239,7 +1392,7 @@ function refreshLobby(){
     const li=document.createElement('li'),dot=document.createElement('i');dot.style.background=slotPeers[i]?PCOL[i]:'#ffffff33';
     li.append(dot,document.createTextNode(slotPeers[i]?(names[i]||'職人')+(i===0?'（店長）':'')+(online==='client'&&i===me?'（あなた）':''):'空き'));ul.append(li);
   }
-  const host=online==='host';$('lStart').hidden=!host;renderDiff();renderCust();
+  const host=online==='host';$('lStart').hidden=!host;renderDiff();renderCust();renderStage();
   $('lMsg').textContent=(host?(players.length>1?'みんなそろったら開店！':'友達の入店を待っています…（ひとりでも開店できます）'):'店長の開店を待っています…')
     +(custMode==='human'&&slotPeers.filter(Boolean).length<2?'　※ひとりのときは注文も料理も自分でします':'');
 }
@@ -1318,6 +1471,8 @@ if(location.hash==='#debug'){
     if(chop){for(let t=0;t<chop;t+=.05)doChop(p,true,.05)}else interact(p);return{hold:enc(p.hold),score,orders:orders.map(o=>o.ids.join('+'))}};
   window.__sushiOrder=id=>{const ids=Array.isArray(id)?id:[id];orders.push({ids,done:ids.map(()=>0),t:99,max:99,uid:++uidSeq})};
   window.__sushiEnd=()=>{timeLeft=.01;return diff};
+  window.__sushiTime=t=>{timeLeft=t};
+  window.__sushiPos=slot=>{const p=players.find(q=>q.slot===slot);return p&&[p.x,p.y]};
 }
 }
 </script>
