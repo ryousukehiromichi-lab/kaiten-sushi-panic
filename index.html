@@ -323,24 +323,85 @@ const STAGES=[
         "P....a....#...X",
         "#.........a...#",
         "#XDDDD#ZU######"]},
-  {name:'練習道場',practice:1,bonus:0,hot:(c,r)=>lay[quad(c,r)]===3,lbl:[],note:'特別ステージ。4つのポジションが壁で分かれた部屋になり、開店のたびに場所がランダムに入れかわる。人のいる部屋に注文が順番に同じ数ずつ入る'}];
-/* 練習道場：ポジションごとの部屋（左上の部屋の形。1行目と1列目が外側の壁、それ以外が床。右・下の部屋は左右・上下を反転して使う）
-   部屋と部屋の間は「=」の壁（物は置けない）。lay[部屋の番号]＝その部屋のポジション（部屋 0 左上 / 1 右上 / 2 左下 / 3 右下） */
+  {name:'練習道場',practice:1,bonus:0,hot:(c,r)=>{const q=pInfo?pInfo.rid[r][c]:-1;return q>=0&&lay[q]===3},lbl:[],note:'特別ステージ。4つのポジションが壁で分かれた部屋になり、開店のたびに部屋の形・大きさ・台の並び・場所がぜんぶランダムに変わる。人のいる部屋に注文が順番に同じ数ずつ入る'}];
+/* 練習道場：開店のたびに地図を作り直す。
+   横の仕切りの高さ、上下それぞれの縦の仕切りの位置（ときどき折れ曲がってL字の部屋になる）、台の並びがランダム。
+   部屋と部屋の間は「=」の壁（物は置けない）。lay[部屋の番号]＝その部屋のポジション（部屋は左上から順に 0〜3）
+   need はその部屋に置く台。足りないときは部屋の中（仕切りぞい）にも置く。room は作れなかったときの予備の形 */
 const POS=[
-  {name:'にぎり',ids:['maguro','salmon'],room:["#TSBBRR","P......","D......","X.....#"]},
-  {name:'軍艦',ids:['ikura','negitoro'],room:["#RRNIKP","#......","D......","X......"]},
-  {name:'麺場・デザート',ids:['ramen','udon','pudding'],room:["#MOYYQW","U......","Z.....X","P.....D"]},
-  {name:'ホット',ids:['karaage','ebiten','potato'],room:["#GEHFFR","P......","D.....#","X......"]}];
-let lay=[0,1,2,3],posCnt=[0,0,0,0];
-const quad=(c,r)=>(c>7?1:0)+(r>4?2:0);
-function practiceMap(){
-  const m=[...Array(9)].map(()=>Array(15).fill('='));
-  for(let q=0;q<4;q++){const room=POS[lay[q]].room;
-    for(let tr=0;tr<4;tr++)for(let tc=0;tc<7;tc++)m[q>1?8-tr:tr][q%2?14-tc:tc]=room[tr][tc]}
-  return m.map(r=>r.join(''));
+  {name:'にぎり',ids:['maguro','salmon'],need:'TSBBRRPDX',room:["#TSBBRR","P......","D......","X.....#"]},
+  {name:'軍艦',ids:['ikura','negitoro'],need:'RRNIKPDX',room:["#RRNIKP","#......","D......","X......"]},
+  {name:'麺場・デザート',ids:['ramen','udon','pudding'],need:'MOYYQWUZPDX',room:["#MOYYQW","U......","Z.....X","P.....D"]},
+  {name:'ホット',ids:['karaage','ebiten','potato'],need:'GEHFFRPDX',room:["#GEHFFR","P......","D.....#","X......"]}];
+let lay=[0,1,2,3],posCnt=[0,0,0,0],pmap=null,pInfo=null;
+const PCH='#=.TSRBNIKPMOYQWUZGEHFDX',DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
+// 床を部屋に分ける（左上から順に 0,1,2,…）。部屋の中心に近い床を立ち位置にする
+function roomsOf(m){
+  const rid=m.map(r=>[...r].map(()=>-1)),rooms=[];
+  for(let r=0;r<9;r++)for(let c=0;c<15;c++){
+    if(m[r][c]!=='.'||rid[r][c]>=0)continue;
+    const q=rooms.length,cells=[],st=[[c,r]];rid[r][c]=q;
+    while(st.length){const [x,y]=st.pop();cells.push([x,y]);
+      for(const [dx,dy] of DIRS){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<15&&ny<9&&m[ny][nx]==='.'&&rid[ny][nx]<0){rid[ny][nx]=q;st.push([nx,ny])}}}
+    const mx=cells.reduce((a,p)=>a+p[0],0)/cells.length,my=cells.reduce((a,p)=>a+p[1],0)/cells.length;
+    const sp=cells.slice().sort((a,b)=>Math.hypot(a[0]-mx,a[1]-my)-Math.hypot(b[0]-mx,b[1]-my)).slice(0,2).map(p=>[p[0]+.5,p[1]+.5]);
+    rooms.push({cells,mx,my,sp});
+  }
+  return{rid,rooms};
+}
+function genPractice(){
+  const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
+  const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+  const near=(m,x,y)=>DIRS.map(([dx,dy])=>[x+dx,y+dy]).filter(([a,b])=>a>=0&&b>=0&&a<15&&b<9);
+  for(let t=0;t<400;t++){
+    const m=[...Array(9)].map((_,r)=>[...Array(15)].map((_,c)=>r===0||r===8||c===0||c===14?'#':'.'));
+    const mid=pick([3,4,4,5]);for(let c=0;c<15;c++)m[mid][c]='=';
+    for(const [r0,r1] of [[1,mid-1],[mid+1,7]]){
+      const a=ri(4,10),jog=r1>r0&&Math.random()<.6,a2=jog?Math.max(3,Math.min(11,a+pick([-3,-2,2,3]))):a,j=jog?ri(r0,r1-1):r1;
+      for(let r=r0;r<=r1;r++)m[r][r<=j?a:a2]='=';
+      if(jog)for(let c=Math.min(a,a2);c<=Math.max(a,a2);c++)m[j][c]='=';
+    }
+    const R=roomsOf(m.map(r=>r.join('')));
+    if(R.rooms.length!==4||R.rooms.some(x=>x.cells.length<10))continue;
+    const ly=shuf([0,1,2,3]),placed=[];let ok=true;
+    for(let q=0;q<4&&ok;q++){
+      const need=[...POS[ly[q]].need],wall=new Set(),inner=[];
+      for(const [x,y] of R.rooms[q].cells){
+        for(const [a,b] of near(m,x,y))if(m[b][a]==='#')wall.add(a+','+b);
+        if(near(m,x,y).some(([a,b])=>m[b][a]==='='))inner.push(x+','+y);
+      }
+      // 広い部屋には、ときどき部屋の中にも台（物を置ける所）を1つ
+      const extra=R.rooms[q].cells.length>=14&&Math.random()<.5?1:0;
+      const w=shuf([...wall]),cand=[...w,...shuf(inner.filter(k=>!wall.has(k)))];
+      const use=need.length<=w.length?w.slice(0,need.length):cand.slice(0,need.length);
+      if(use.length<need.length){ok=false;break}
+      use.forEach((k,i)=>{const [x,y]=k.split(',').map(Number);m[y][x]=need[i];placed.push([x,y,q])});
+      if(extra){const k=shuf(inner.filter(k=>!use.includes(k)))[0];if(k){const [x,y]=k.split(',').map(Number);m[y][x]='#';placed.push([x,y,q])}}
+    }
+    if(!ok)continue;
+    const ms=m.map(r=>r.join('')),R2=roomsOf(ms);
+    // 部屋が分かれたり、台に手が届かなかったりしたら作り直す
+    if(R2.rooms.length!==4||R2.rooms.some(x=>x.cells.length<7))continue;
+    if(R.rooms.some((x,q)=>{const c=x.cells.find(([a,b])=>ms[b][a]==='.');return!c||R2.rid[c[1]][c[0]]!==q}))continue;
+    if(placed.some(([x,y,q])=>!near(m,x,y).some(([a,b])=>R2.rid[b][a]===q)))continue;
+    // 手の届かない外側の台は壁にする
+    for(let r=0;r<9;r++)for(let c=0;c<15;c++)if(m[r][c]==='#'&&!near(m,c,r).some(([a,b])=>m[b][a]==='.'))m[r][c]='=';
+    pmap=m.map(r=>r.join(''));lay=ly;pInfo=roomsOf(pmap);return true;
+  }
+  // 予備：左上・右上・左下・右下の同じ形の部屋
+  lay=shuf([0,1,2,3]);const m=[...Array(9)].map(()=>Array(15).fill('='));
+  for(let q=0;q<4;q++){const room=POS[lay[q]].room;for(let tr=0;tr<4;tr++)for(let tc=0;tc<7;tc++)m[q>1?8-tr:tr][q%2?14-tc:tc]=room[tr][tc]}
+  pmap=m.map(r=>r.join(''));pInfo=roomsOf(pmap);
+}
+function practiceMap(){if(!pmap)genPractice();return pmap}
+// 参加する人：店長の地図を受け取る（ly＝部屋のポジション4文字＋地図）
+function setPractice(l){
+  if(typeof l!=='string'||l.length!==4+135||[...l.slice(0,4)].sort().join('')!=='0123'||[...l.slice(4)].some(ch=>!PCH.includes(ch)))return false;
+  const m=[...Array(9)].map((_,r)=>l.slice(4+r*15,4+r*15+15)),info=roomsOf(m);if(info.rooms.length!==4)return false;
+  lay=[...l.slice(0,4)].map(Number);pmap=m;pInfo=info;return true;
 }
 // 練習道場：人は番号ごとに部屋へ（5人目からは2人目として同じ部屋へ）。部屋の中身はランダムなので担当もランダム
-const pracSpawn=slot=>{const q=slot%4,x=slot>3?5.5:3.5;return[q%2?14-x+1:x,q>1?6.5:2.5]};
+const pracSpawn=slot=>{if(!pInfo)practiceMap();const R=pInfo.rooms[slot%4];return R?R.sp[slot>3&&R.sp[1]?1:0]:[3.5,2.5]};
 const posOfSlot=slot=>lay[slot%4];
 const posOfRecipe=k=>POS.findIndex(p=>p.ids.includes(k));
 const activePos=()=>{const a=[...new Set(players.map(p=>posOfSlot(p.slot)))];return a.length?a:[lay[0]]};
@@ -452,7 +513,7 @@ function mk(slot){const s=ST().practice?pracSpawn(slot):(ST().spawn||SPAWN)[slot
 
 function initWorld(){
   // 練習道場：開店のたびに部屋の場所をシャッフル（参加する人は店長から受け取る）
-  if(ST().practice&&online!=='client'){for(let i=3;i>0;i--){const j=Math.floor(Math.random()*(i+1));[lay[i],lay[j]]=[lay[j],lay[i]]}}
+  if(ST().practice&&online!=='client')genPractice();
   posCnt=[0,0,0,0];
   buildGrid();
   orders=[];score=0;timeLeft=ROUND;nextOrder=1;ready=1.6;delivered=0;failed=0;lastOrdersKey='x';
@@ -954,7 +1015,7 @@ function drawWorld(){
   g.fillStyle='#1f3550';g.font='800 13px "M PLUS Rounded 1c",sans-serif';g.textAlign='center';
   if(ST().lane){g.fillStyle='#ffd54a';g.fillText('特急レーン ➡',ST().lane*TS,8*TS+14)}
   g.fillStyle='#1f355033';g.font='800 22px "M PLUS Rounded 1c",sans-serif';
-  const lbl=ST().practice?lay.map((pi,q)=>[POS[pi].name,q%2?11.1:3.9,q>1?7.8:3.8]):ST().lbl;
+  const lbl=ST().practice&&pInfo?pInfo.rooms.map((R,q)=>[POS[lay[q]].name,R.mx+.5,R.my+.75]):ST().lbl;
   for(const [s,lx,ly] of lbl)g.fillText(s,lx*TS,ly*TS);
   if(state==='play'||state==='pause')for(const p of (online?players.filter(q=>q.slot===me):players)){const tg=target(p);if(tg){g.strokeStyle=p.color;g.lineWidth=4;g.setLineDash([8,6]);g.strokeRect(tg.c*TS+3,tg.r*TS+3,TS-6,TS-6);g.setLineDash([])}}
   [...players].sort((a,b)=>a.y-b.y).forEach(drawPlayer);
@@ -1210,7 +1271,7 @@ $('quit').onclick=toTitle;
 $('resume').onclick=()=>{state='play';show(null)};
 
 /* ---------- オンライン ---------- */
-const PREFIX='kaiten-sushi-panic-v7-';   // 中身が変わったら上げる（古いページの人が新しい部屋に入らないように）
+const PREFIX='kaiten-sushi-panic-v8-';   // 中身が変わったら上げる（古いページの人が新しい部屋に入らないように）
 // つながり方の候補。PeerJS 1.5.4 に入っている既定の TURN（*.turn.peerjs.com）は 2026年12月時点で名前が引けず使えないため、STUN だけを明示する。
 // TURN サーバーを用意したら、ここに {urls:'turns:…:443?transport=tcp',username:'…',credential:'…'} の形で足す。
 const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
@@ -1341,7 +1402,7 @@ function snap(){
     // お客さん：お客さん（自動か、だれが客か、コイン、財布、ボタンの待ち時間）と、ロビーの設定
     cu:[autoOrders?1:0,custSlot,Math.floor(coins),wlv,SHOPK.map(k=>+(cds[k]||0).toFixed(1))],cm:custMode,cw:custWho,wn:wantSlots(),
     // ステージ、からくり仕切りの開け閉め、点数の内訳
-    sg:stage,ly:lay.join(''),gd:grid.flat().filter(c=>DOOR[c.t]).map(c=>c.op?1:0).join(''),bd:[bd.food,bd.tip,bd.set,bd.pen,bd.stage]};
+    sg:stage,ly:ST().practice&&pmap?lay.join('')+pmap.join(''):'',gd:grid.flat().filter(c=>DOOR[c.t]).map(c=>c.op?1:0).join(''),bd:[bd.food,bd.tip,bd.set,bd.pen,bd.stage]};
 }
 
 // ---- 参加する人 ----
@@ -1369,7 +1430,7 @@ function applySnap(s){
   me=slotPeers.indexOf(myPeer);
   {const d=s.df|0;if(d>=0&&d<DIFF.length&&d!==diff){diff=d;renderDiff()}}
   {const g2=s.sg|0;if(g2>=0&&g2<STAGES.length&&g2!==stage){stage=g2;buildGrid();renderStage()}}
-  {const l=String(s.ly||'');if(ST().practice&&[...l].sort().join('')==='0123'&&l!==lay.join('')){lay=[...l].map(Number);buildGrid()}}
+  {const l=String(s.ly||'');if(ST().practice&&l!==(lay.join('')+(pmap||[]).join(''))&&setPractice(l))buildGrid()}
   {const gd=String(s.gd||''),ds=grid.flat().filter(c=>DOOR[c.t]);ds.forEach((c,i)=>c.op=gd[i]==='1')}
   if(Array.isArray(s.bd)){const b=s.bd.map(x=>+x||0);bd={food:b[0],tip:b[1],set:b[2],pen:b[3],stage:b[4]}}
   score=+s.sc||0;timeLeft=+s.t||0;ready=+s.rd||0;delivered=+s.dl||0;failed=+s.fl||0;
@@ -1514,6 +1575,7 @@ if(location.hash==='#debug'){
   window.__sushiOrder=id=>{const ids=Array.isArray(id)?id:[id];orders.push({ids,done:ids.map(()=>0),t:99,max:99,uid:++uidSeq})};
   window.__sushiEnd=()=>{timeLeft=.01;return diff};
   window.__sushiTime=t=>{timeLeft=t};
+  window.__sushiGen=()=>{const ok=genPractice();return{ok:!!ok,lay:lay.join(''),map:pmap}};
   window.__sushiGrid=()=>({lay:lay.join(''),map:grid.map(r=>r.map(c=>c.t).join('')),cnt:posCnt.slice()});
   window.__sushiPos=slot=>{const p=players.find(q=>q.slot===slot);return p&&[p.x,p.y]};
 }
