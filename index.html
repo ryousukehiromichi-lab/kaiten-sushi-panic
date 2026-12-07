@@ -322,7 +322,28 @@ const STAGES=[
         "K....a....#...P",
         "P....a....#...X",
         "#.........a...#",
-        "#XDDDD#ZU######"]}];
+        "#XDDDD#ZU######"]},
+  {name:'練習道場',practice:1,bonus:0,hot:(c,r)=>lay[quad(c,r)]===3,lbl:[],note:'特別ステージ。4つのポジションが壁で分かれた部屋になり、開店のたびに場所がランダムに入れかわる。人のいる部屋に注文が順番に同じ数ずつ入る'}];
+/* 練習道場：ポジションごとの部屋（左上の部屋の形。1行目と1列目が外側の壁、それ以外が床。右・下の部屋は左右・上下を反転して使う）
+   部屋と部屋の間は「=」の壁（物は置けない）。lay[部屋の番号]＝その部屋のポジション（部屋 0 左上 / 1 右上 / 2 左下 / 3 右下） */
+const POS=[
+  {name:'にぎり',ids:['maguro','salmon'],room:["#TSBBRR","P......","D......","X.....#"]},
+  {name:'軍艦',ids:['ikura','negitoro'],room:["#RRNIKP","#......","D......","X......"]},
+  {name:'麺場・デザート',ids:['ramen','udon','pudding'],room:["#MOYYQW","U......","Z.....X","P.....D"]},
+  {name:'ホット',ids:['karaage','ebiten','potato'],room:["#GEHFFR","P......","D.....#","X......"]}];
+let lay=[0,1,2,3],posCnt=[0,0,0,0];
+const quad=(c,r)=>(c>7?1:0)+(r>4?2:0);
+function practiceMap(){
+  const m=[...Array(9)].map(()=>Array(15).fill('='));
+  for(let q=0;q<4;q++){const room=POS[lay[q]].room;
+    for(let tr=0;tr<4;tr++)for(let tc=0;tc<7;tc++)m[q>1?8-tr:tr][q%2?14-tc:tc]=room[tr][tc]}
+  return m.map(r=>r.join(''));
+}
+// 練習道場：人は番号ごとに部屋へ（5人目からは2人目として同じ部屋へ）。部屋の中身はランダムなので担当もランダム
+const pracSpawn=slot=>{const q=slot%4,x=slot>3?5.5:3.5;return[q%2?14-x+1:x,q>1?6.5:2.5]};
+const posOfSlot=slot=>lay[slot%4];
+const posOfRecipe=k=>POS.findIndex(p=>p.ids.includes(k));
+const activePos=()=>{const a=[...new Set(players.map(p=>posOfSlot(p.slot)))];return a.length?a:[lay[0]]};
 const FLOW={'<':-1,'>':1},DOOR={a:1,b:1};
 let stage=0,prefStage=0;try{const v=localStorage.getItem('sushiStage');if(v!==null&&+v>=0&&+v<STAGES.length)prefStage=stage=+v|0}catch(e){}
 const ST=()=>STAGES[stage]||STAGES[0];
@@ -406,7 +427,7 @@ const clean=(s,n=10)=>String(s==null?'':s).replace(/[\u0000-\u001f\u007f-\u009f�
 function ing(n){return{kind:'ing',name:n,cut:false,prog:0}}
 let bd={food:0,tip:0,set:0,pen:0,stage:0},lastCount=0;   // bd 点数の内訳
 function buildGrid(){
-  grid=ST().map.map(r=>[...r].map(t=>({t,item:null,st:'idle',tm:0,sv:0,op:t==='b'})));
+  grid=(ST().practice?practiceMap():ST().map).map(r=>[...r].map(t=>({t,item:null,st:'idle',tm:0,sv:0,op:t==='b'})));
 }
 // 歩ける床か（動く歩道と、開いている仕切りも歩ける）
 const walkable=cell=>cell.t==='.'||!!FLOW[cell.t]||(!!DOOR[cell.t]&&cell.op);
@@ -427,9 +448,12 @@ function flowPush(p,dt){
   const c=Math.floor(p.x),r=Math.floor(p.y),cell=grid[r]&&grid[r][c];if(!cell||!FLOW[cell.t])return;
   const nx=p.x+FLOW[cell.t]*1.7*dt;if(!hit(nx,p.y,.3))p.x=nx;
 }
-function mk(slot){const s=(ST().spawn||SPAWN)[slot];return{slot,x:s[0],y:s[1],tx:s[0],ty:s[1],dx:0,dy:1,hold:null,color:PCOL[slot],chop:false,ca:0,bob:0,name:'',remote:false,peer:null,lastP:0}}
+function mk(slot){const s=ST().practice?pracSpawn(slot):(ST().spawn||SPAWN)[slot];return{slot,x:s[0],y:s[1],tx:s[0],ty:s[1],dx:0,dy:1,hold:null,color:PCOL[slot],chop:false,ca:0,bob:0,name:'',remote:false,peer:null,lastP:0}}
 
 function initWorld(){
+  // 練習道場：開店のたびに部屋の場所をシャッフル（参加する人は店長から受け取る）
+  if(ST().practice&&online!=='client'){for(let i=3;i>0;i--){const j=Math.floor(Math.random()*(i+1));[lay[i],lay[j]]=[lay[j],lay[i]]}}
+  posCnt=[0,0,0,0];
   buildGrid();
   orders=[];score=0;timeLeft=ROUND;nextOrder=1;ready=1.6;delivered=0;failed=0;lastOrdersKey='x';
   bd={food:0,tip:0,set:0,pen:0,stage:0};lastCount=0;$('toast').textContent='';
@@ -446,6 +470,7 @@ function buy(k,remoteCust){
   if((cds[k]||0)>0){fx('',`${r.name}はあと${Math.ceil(cds[k])}秒で頼めるよ`);return}
   if(coins<cost){fx('',`コインが足りないよ（${cost}🪙）`);return}
   if(dishesLeft()>=maxDish()){fx('','注文がいっぱい！先に作って届けてもらおう');return}
+  if(ST().practice&&!activePos().includes(posOfRecipe(k))){fx('',`${POS[posOfRecipe(k)].name}の部屋にはだれもいないよ`);return}
   if(online==='client'){sendBuy(k);return}
   coins-=cost;cds[k]=cd*D().ccd;
   const n=players.length,tm=Math.round(r.time*(n===1?1.3:n===2?1.12:1)*D().ot);
@@ -470,6 +495,9 @@ const slotLabel=s=>online?(names[s]||'職人'):(s+1)+'P';
 function announceCust(){
   autoOrders=custMode!=='human';
   if(custSlot>=0){actor=null;fx('order',`${slotLabel(custSlot)} がお客さん！`,true)}
+  // 練習道場：それぞれに自分の担当を知らせる
+  if(ST().practice)for(const p of players){actor=p;fx('order',`${!online&&players.length>1?(p.slot+1)+'P':'あなた'}の担当は「${POS[posOfSlot(p.slot)].name}」！`)}
+  actor=null;
 }
 function init(){
   initWorld();
@@ -507,7 +535,7 @@ function hit(x,y,rad){
     if(solid(c,r)){const nx=Math.max(c,Math.min(x,c+1)),ny=Math.max(r,Math.min(y,r+1));if((x-nx)**2+(y-ny)**2<rad*rad)return true}
   return false;
 }
-function target(p){const c=Math.floor(p.x)+p.dx,r=Math.floor(p.y)+p.dy;if(c<0||r<0||c>=COLS||r>=ROWS)return null;const cell=grid[r][c];return walkable(cell)||DOOR[cell.t]?null:{c,r,cell}}
+function target(p){const c=Math.floor(p.x)+p.dx,r=Math.floor(p.y)+p.dy;if(c<0||r<0||c>=COLS||r>=ROWS)return null;const cell=grid[r][c];return walkable(cell)||DOOR[cell.t]||cell.t==='='?null:{c,r,cell}}
 
 /* ---------- 盛りつけ ---------- */
 function addToPlate(pl,it){
@@ -653,10 +681,16 @@ function update(dt){
   const big=(n>4?2:0)+(dd.capx||0),cap=Math.min(6+big,3+Math.ceil(n/2)+dd.add),left=dishesLeft();
   if(autoOrders&&((nextOrder<=0&&left<cap&&orders.length<6+big)||orders.length===0)){
     // むずかしいほど、1人で2〜3品まとめて頼むお客さんが来る
-    let size=1;if(Math.random()<dd.multi){size=dd.most>2&&Math.random()<.4?3:2}
+    let size=1;if(!ST().practice&&Math.random()<dd.multi){size=dd.most>2&&Math.random()<.4?3:2}
     size=Math.max(1,Math.min(size,cap-left));
     const ids=[];
-    for(let s=0;s<size;s++){
+    // 練習道場：人のいる部屋に、いちばん注文が少ないところから順番に1品ずつ
+    if(ST().practice){
+      const act=activePos(),lo=Math.min(...act.map(i=>posCnt[i])),cand=act.filter(i=>posCnt[i]===lo),pi=cand[Math.floor(Math.random()*cand.length)];
+      posCnt[pi]++;const ks=POS[pi].ids,mw=Math.min(...ks.map(countWanted)),k2=ks.filter(k=>countWanted(k)===mw);
+      ids.push(k2[Math.floor(Math.random()*k2.length)]);
+    }
+    for(let s=ids.length;s<size;s++){
       // すでに入っている注文と同じものは出にくくする（同じ品ばかり並ばないように）
       const pool=Object.keys(RECIPES).filter(k=>RECIPES[k].at*dd.at<=el),w=pool.map(k=>1/(1+3*(countWanted(k)+ids.filter(x=>x===k).length)));
       let roll=Math.random()*w.reduce((a,b)=>a+b,0),id=pool[pool.length-1];for(let i=0;i<pool.length;i++){roll-=w[i];if(roll<=0){id=pool[i];break}}
@@ -785,7 +819,7 @@ function ring(x,y,r,p,col){g.lineWidth=5;g.strokeStyle='#0003';g.beginPath();g.a
 
 function drawTile(c,r,cell){
   const x=c*TS,y=r*TS,t=cell.t;
-  if(t==='.'||FLOW[t]||DOOR[t]){const hot=ST().hot(c);g.fillStyle=hot?((c+r)%2?'#e8d0bd':'#e0c4ae'):(c+r)%2?'#e9dcc3':'#e2d3b6';g.fillRect(x,y,TS,TS)}
+  if(t==='.'||FLOW[t]||DOOR[t]){const hot=ST().hot(c,r);g.fillStyle=hot?((c+r)%2?'#e8d0bd':'#e0c4ae'):(c+r)%2?'#e9dcc3':'#e2d3b6';g.fillRect(x,y,TS,TS)}
   if(t==='.')return;
   if(FLOW[t]){
     // 動く歩道：流れる向きに矢印が動く
@@ -801,6 +835,12 @@ function drawTile(c,r,cell){
     g.fillStyle=soon?'#d6402f':'#6d3b2a';g.fillRect(x+3,y+3,TS-6,TS-6);g.fillStyle='#8c5440';
     for(let k=0;k<3;k++)g.fillRect(x+8,y+9+k*17,TS-16,10);
     g.fillStyle='#ffd54a';g.font='800 13px "M PLUS Rounded 1c",sans-serif';g.textAlign='center';g.fillText(t==='a'?'壱':'弐',x+TS/2,y+TS/2+5);return;
+  }
+  if(t==='='){
+    // 練習道場の部屋の仕切り壁（物は置けない）
+    g.fillStyle='#3b4350';g.fillRect(x,y,TS,TS);g.fillStyle='#4b5462';
+    for(let k=0;k<4;k++){const o=k%2?TS/4:0;g.fillRect(x+o+1,y+k*16+1,TS/2-2,14);if(!o)g.fillRect(x+TS/2+1,y+k*16+1,TS/2-2,14)}
+    return;
   }
   if(t==='D'){
     g.fillStyle='#4a4f57';g.fillRect(x,y,TS,TS);g.fillStyle='#6b717b';
@@ -912,9 +952,10 @@ function drawEdgeMarks(){
 function drawWorld(){
   for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)drawTile(c,r,grid[r][c]);
   g.fillStyle='#1f3550';g.font='800 13px "M PLUS Rounded 1c",sans-serif';g.textAlign='center';
-  g.fillStyle='#ffd54a';g.fillText('特急レーン ➡',ST().lane*TS,8*TS+14);
+  if(ST().lane){g.fillStyle='#ffd54a';g.fillText('特急レーン ➡',ST().lane*TS,8*TS+14)}
   g.fillStyle='#1f355033';g.font='800 22px "M PLUS Rounded 1c",sans-serif';
-  for(const [s,lx,ly] of ST().lbl)g.fillText(s,lx*TS,ly*TS);
+  const lbl=ST().practice?lay.map((pi,q)=>[POS[pi].name,q%2?11.1:3.9,q>1?7.8:3.8]):ST().lbl;
+  for(const [s,lx,ly] of lbl)g.fillText(s,lx*TS,ly*TS);
   if(state==='play'||state==='pause')for(const p of (online?players.filter(q=>q.slot===me):players)){const tg=target(p);if(tg){g.strokeStyle=p.color;g.lineWidth=4;g.setLineDash([8,6]);g.strokeRect(tg.c*TS+3,tg.r*TS+3,TS-6,TS-6);g.setLineDash([])}}
   [...players].sort((a,b)=>a.y-b.y).forEach(drawPlayer);
   if(isDark())drawDark();
@@ -992,7 +1033,7 @@ $('msGo').onclick=()=>start(selMode);
 $('msBack').onclick=()=>show('title');
 
 /* ---------- ステージのボタン ---------- */
-const stNote=s=>`${'★'.repeat(s.star)}${'☆'.repeat(4-s.star)}　${s.note}　／　売上ボーナス ${s.bonus?'+'+Math.round(s.bonus*100)+'%':'なし'}`;
+const stNote=s=>s.practice?`🔰 ${s.note}　／　ランキングには記録しません`:`${'★'.repeat(s.star)}${'☆'.repeat(4-s.star)}　${s.note}　／　売上ボーナス ${s.bonus?'+'+Math.round(s.bonus*100)+'%':'なし'}`;
 function renderStage(){
   for(const [id,nid,lock] of [['msStage','msStNote',false],['lStage','lStNote',online!=='host']]){
     const box=$(id);
@@ -1106,7 +1147,7 @@ function showResult(){
   const cat=online?'o':String(mode);
   const who=online?names.filter(Boolean).map(x=>clean(x)).join('・').slice(0,24):clean($('tName').value);
   // お客さんが人のときは別のあそび方なので、ランキングには入れない
-  const human=custMode==='human',r=human?{list:[],pos:-1}:addRank(cat,{n:who||'職人',s:score,dl:delivered,t:Date.now()});
+  const human=custMode==='human'||!!ST().practice,r=human?{list:[],pos:-1}:addRank(cat,{n:who||'職人',s:score,dl:delivered,t:Date.now()});
   $('stars').textContent='★'.repeat(st)+'☆'.repeat(3-st);
   const catName=CATN[cat];
   $('resDiff').textContent=`売上（${D().name}・${catName}）`;$('resScore').textContent=score;
@@ -1114,7 +1155,7 @@ function showResult(){
   showBreakdown();
   const localMsg=r.pos===0?'この端末の自己ベスト！':r.pos>0?`この端末で${r.pos+1}位`:'';
   if(human){
-    $('newRec').textContent='';$('resRankTitle').textContent='お客さんが人のときは、ランキングに記録しません';
+    $('newRec').textContent='';$('resRankTitle').textContent=ST().practice?'練習道場は、ランキングに記録しません':'お客さんが人のときは、ランキングに記録しません';
     $('resRank').textContent='';$('resBest').textContent='';
   }else if(!GLOBAL){
     $('newRec').textContent=r.pos===0?'🎉 新記録！':r.pos>0?`ランキング ${r.pos+1}位に入りました！`:'';
@@ -1169,7 +1210,7 @@ $('quit').onclick=toTitle;
 $('resume').onclick=()=>{state='play';show(null)};
 
 /* ---------- オンライン ---------- */
-const PREFIX='kaiten-sushi-panic-v6-';   // 中身が変わったら上げる（古いページの人が新しい部屋に入らないように）
+const PREFIX='kaiten-sushi-panic-v7-';   // 中身が変わったら上げる（古いページの人が新しい部屋に入らないように）
 // つながり方の候補。PeerJS 1.5.4 に入っている既定の TURN（*.turn.peerjs.com）は 2026年12月時点で名前が引けず使えないため、STUN だけを明示する。
 // TURN サーバーを用意したら、ここに {urls:'turns:…:443?transport=tcp',username:'…',credential:'…'} の形で足す。
 const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
@@ -1300,7 +1341,7 @@ function snap(){
     // お客さん：お客さん（自動か、だれが客か、コイン、財布、ボタンの待ち時間）と、ロビーの設定
     cu:[autoOrders?1:0,custSlot,Math.floor(coins),wlv,SHOPK.map(k=>+(cds[k]||0).toFixed(1))],cm:custMode,cw:custWho,wn:wantSlots(),
     // ステージ、からくり仕切りの開け閉め、点数の内訳
-    sg:stage,gd:grid.flat().filter(c=>DOOR[c.t]).map(c=>c.op?1:0).join(''),bd:[bd.food,bd.tip,bd.set,bd.pen,bd.stage]};
+    sg:stage,ly:lay.join(''),gd:grid.flat().filter(c=>DOOR[c.t]).map(c=>c.op?1:0).join(''),bd:[bd.food,bd.tip,bd.set,bd.pen,bd.stage]};
 }
 
 // ---- 参加する人 ----
@@ -1328,6 +1369,7 @@ function applySnap(s){
   me=slotPeers.indexOf(myPeer);
   {const d=s.df|0;if(d>=0&&d<DIFF.length&&d!==diff){diff=d;renderDiff()}}
   {const g2=s.sg|0;if(g2>=0&&g2<STAGES.length&&g2!==stage){stage=g2;buildGrid();renderStage()}}
+  {const l=String(s.ly||'');if(ST().practice&&[...l].sort().join('')==='0123'&&l!==lay.join('')){lay=[...l].map(Number);buildGrid()}}
   {const gd=String(s.gd||''),ds=grid.flat().filter(c=>DOOR[c.t]);ds.forEach((c,i)=>c.op=gd[i]==='1')}
   if(Array.isArray(s.bd)){const b=s.bd.map(x=>+x||0);bd={food:b[0],tip:b[1],set:b[2],pen:b[3],stage:b[4]}}
   score=+s.sc||0;timeLeft=+s.t||0;ready=+s.rd||0;delivered=+s.dl||0;failed=+s.fl||0;
@@ -1472,6 +1514,7 @@ if(location.hash==='#debug'){
   window.__sushiOrder=id=>{const ids=Array.isArray(id)?id:[id];orders.push({ids,done:ids.map(()=>0),t:99,max:99,uid:++uidSeq})};
   window.__sushiEnd=()=>{timeLeft=.01;return diff};
   window.__sushiTime=t=>{timeLeft=t};
+  window.__sushiGrid=()=>({lay:lay.join(''),map:grid.map(r=>r.map(c=>c.t).join('')),cnt:posCnt.slice()});
   window.__sushiPos=slot=>{const p=players.find(q=>q.slot===slot);return p&&[p.x,p.y]};
 }
 }
