@@ -109,6 +109,12 @@ ol.podium li.gap{justify-content:center;opacity:.6;padding:0}
 #shop[hidden],#msSideRow[hidden],#lWhoRow[hidden]{display:none}
 body.custview #touch{display:none!important}
 #custBadge{display:none}
+/* 広告（ゲームの下。遊んでいる最中は見えなくする。場所は空けたままなので画面は動かない） */
+#adBox{max-width:970px;margin:8px auto 0;padding:0 16px;min-height:100px}
+#adBox[hidden]{display:none}
+body.playing #adBox{visibility:hidden}
+.foot{text-align:center;font-size:12px;opacity:.7;padding:10px 0 18px}
+.foot a{color:inherit}
 #tutBar{background:#ffd54a;color:#1f3550;font-weight:800;font-size:16px;line-height:1.4;border-radius:10px;padding:6px 12px;margin:0 0 8px;text-align:center;box-shadow:0 3px 0 #1f355044}
 #tutBar[hidden]{display:none}
 #tutBar small{display:block;font-size:12px;opacity:.75}
@@ -284,6 +290,8 @@ body.portrait #touch{padding:8px 12px 18px}
   <button id="tView" class="alt" hidden>全体を見る</button>
   <div class="tb"><button id="tChop" class="alt">きる</button><button id="tPick">持つ<br>置く</button></div>
 </div>
+<div id="adBox" hidden><ins class="adsbygoogle" style="display:block" data-ad-format="horizontal" data-full-width-responsive="true"></ins></div>
+<footer class="foot"><a href="privacy.html">プライバシーポリシー</a></footer>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 {
@@ -1136,6 +1144,7 @@ const shopBtns=SHOPK.map((k,i)=>{const b=document.createElement('button');b.clas
 $('wUp').addEventListener('pointerdown',e=>{e.preventDefault();walletUp()});
 function hud(){
   $('score').textContent=score;if($('diffPill').textContent!==D().name)$('diffPill').textContent=D().name;const s=Math.ceil(timeLeft);$('time').textContent=tut>=0?'∞':Math.floor(s/60)+':'+String(s%60).padStart(2,'0');tutBar();
+  document.body.classList.toggle('playing',state==='play');
   $('timePill').classList.toggle('warn',state==='play'&&timeLeft<=20);
   const k=orders.map(o=>o.uid+':'+o.done.join('')).join()+'|'+(canShop()&&state==='play');
   if(k!==lastOrdersKey){lastOrdersKey=k;const el=$('orders');
@@ -1252,6 +1261,11 @@ function podium(ol,list,pos,sc){
 /* ---------- みんなのランキング（Supabase）。URL とキーが空なら、この端末の記録だけで動く ---------- */
 // 公開用キー（publishable / anon）。だれに見られても大丈夫な種類のキー。書きかえ・削除はできない設定にしてある
 const SB_URL='',SB_KEY='';
+/* 広告（Google アドセンス）：審査に通ったら ca-pub-… と広告ユニットの番号を入れる。空のあいだは何も読み込まない */
+const ADS_CLIENT='',ADS_SLOT='';
+if(ADS_CLIENT&&ADS_SLOT){const ins=document.querySelector('#adBox ins');ins.dataset.adClient=ADS_CLIENT;ins.dataset.adSlot=ADS_SLOT;$('adBox').hidden=false;
+  const sc=document.createElement('script');sc.async=true;sc.crossOrigin='anonymous';sc.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+encodeURIComponent(ADS_CLIENT);document.head.append(sc);
+  (window.adsbygoogle=window.adsbygoogle||[]).push({})}
 const GLOBAL=!!(SB_URL&&SB_KEY);
 const jstDay=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
 const CATN={'1':'ひとり','2':'ふたり','o':'オンライン'};
