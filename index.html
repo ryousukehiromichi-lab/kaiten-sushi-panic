@@ -109,6 +109,9 @@ ol.podium li.gap{justify-content:center;opacity:.6;padding:0}
 #shop[hidden],#msSideRow[hidden],#lWhoRow[hidden]{display:none}
 body.custview #touch{display:none!important}
 #custBadge{display:none}
+#tutBar{background:#ffd54a;color:#1f3550;font-weight:800;font-size:16px;line-height:1.4;border-radius:10px;padding:6px 12px;margin:0 0 8px;text-align:center;box-shadow:0 3px 0 #1f355044}
+#tutBar[hidden]{display:none}
+#tutBar small{display:block;font-size:12px;opacity:.75}
 body.custview #custBadge{display:block;text-align:center;font-weight:800;color:var(--red);margin:0 0 6px}
 #lWant.on{background:#ffd54a;color:#1f3550}
 #shop{display:flex;gap:6px;align-items:stretch;margin-bottom:10px;overflow-x:auto;padding-bottom:2px}
@@ -143,6 +146,7 @@ body.portrait #wallet{min-width:104px;padding:3px 8px}
   <div class="stats"><span class="pill">💰 <span id="score">0</span></span><span class="pill" id="diffPill">ふつう</span><span class="pill" id="timePill">⏱ <span id="time">3:00</span></span></div>
 </header>
 <main class="wrap">
+  <p id="tutBar" hidden></p>
   <p id="custBadge">🧑‍💼 あなたはお客さん！コインで注文して厨房をいそがしくしよう</p>
   <div id="shop"><div id="wallet"><b>🪙 <span id="coins">0</span><small id="cMax"></small></b><div class="bar"><i id="cBar"></i></div><small id="cRate"></small><button id="wUp">財布アップ</button></div></div>
   <div id="orders"><span class="empty">下のボタンで注文しよう</span></div>
@@ -161,7 +165,7 @@ body.portrait #wallet{min-width:104px;padding:3px 8px}
       <div class="row"><span class="field">むずかしさ</span><div class="diff" id="dTitle"></div></div>
       <p id="tBest" class="rkTitle" hidden></p>
       <label class="field">なまえ<input id="tName" maxlength="10" placeholder="すし職人" autocomplete="off"></label>
-      <div class="btns"><button id="b1">ひとりで遊ぶ</button><button id="b2" class="alt">ふたりで協力</button><button id="b4">オンライン（最大6人）</button><button id="bRank" class="alt">🏆 ランキング</button></div>
+      <div class="btns"><button id="b1">ひとりで遊ぶ</button><button id="b2" class="alt">ふたりで協力</button><button id="b4">オンライン（最大6人）</button><button id="bTut" class="alt">🔰 チュートリアル</button><button id="bRank" class="alt">🏆 ランキング</button></div>
       <p class="keys">1P：<kbd>WASD</kbd>移動 <kbd>Space</kbd>持つ/置く <kbd>F</kbd>長押しで切る　2P：<kbd>矢印</kbd>移動 <kbd>Enter</kbd>持つ/置く <kbd>右Shift</kbd>切る<br><kbd>Esc</kbd>一時停止　スマホは画面下のボタンで操作</p>
     </div>
     <div class="ov" id="modeSel" hidden>
@@ -173,6 +177,11 @@ body.portrait #wallet{min-width:104px;padding:3px 8px}
       <div class="row" id="msSideRow"><span class="field" id="msSideLbl">客をやる人</span><div class="diff" id="msSide"></div></div>
       <p id="msNote"></p>
       <div class="btns"><button id="msGo">開店する！</button><button id="msBack" class="alt">もどる</button></div>
+    </div>
+    <div class="ov" id="tutEnd" hidden>
+      <h2>🔰 チュートリアル完了！</h2>
+      <p>これで基本はばっちり！本番では注文が次々に入り、待たせすぎるとお客さんが帰ってしまいます。<br>軍艦は、お皿にシャリ・のり・いくら（またはネギトロ）をのせて作ります。えび天にぎりは揚げたえびとシャリ、かけうどんはゆでたうどんとだしです。</p>
+      <div class="btns"><button id="teGo">ひとりで遊ぶ</button><button id="teAgain" class="alt">もう一度チュートリアル</button><button id="teTitle" class="alt">タイトルへ</button></div>
     </div>
     <div class="ov" id="pause" hidden><h2>一時停止</h2><div class="btns"><button id="resume">つづける</button><button id="quit" class="alt">タイトルへ</button></div></div>
     <div class="ov" id="result" hidden>
@@ -471,8 +480,9 @@ let coins=0,wlv=0,cds={};
 // custWho だれが客か（ふたり：0/1、オンライン：番号）。'r' はランダム。custSlot は今回の客（-1 は客役なし＝ひとりで注文も料理も）
 let custMode='cpu',custWho='r',custSlot=-1,autoOrders=false,buySeq=0,buyQ=[],custLastBuy=0,iWant=false;
 // 今ここで注文ボタンを使えるか
+let tut=-1,tutTrash=0,tutX0=0,tutY0=0,tutKey='';   // チュートリアル：tut 今の手順（-1 ならチュートリアルではない）
 function canShop(){
-  if(autoOrders||custMode!=='human')return false;
+  if(tut>=0||autoOrders||custMode!=='human')return false;
   if(!online)return true;
   if(custSlot<0)return online==='host';
   return me===custSlot;
@@ -651,7 +661,9 @@ function interact(p){
   if(t==='P'||t==='U'){if(!h){p.hold={kind:t==='P'?'plate':'bowl',items:[]};fx('pick')}return}
   if(t==='X'){
     if(!h)return;
-    if(isCont(h)){if(h.items.length){h.items=[];fx('trash')}}else{p.hold=null;fx('trash')}
+    // お皿・丼：中身があれば中身だけ捨てる。からっぽならお皿・丼ごと捨てる（お皿と丼は台からいくらでも取れる）
+    if(isCont(h)&&h.items.length){h.items=[];fx('trash','中身を捨てたよ（もう一度押すと'+(h.kind==='bowl'?'丼':'お皿')+'ごと捨てる）')}
+    else{p.hold=null;if(isCont(h)){tutTrash=1;fx('trash',(h.kind==='bowl'?'丼':'お皿')+'を捨てたよ')}else fx('trash')}
     return;
   }
   if(t==='Y'||t==='F'){
@@ -756,7 +768,7 @@ function update(dt){
   belt+=dt;flash=Math.max(0,flash-dt);
   if(ready>0){ready-=dt;for(const p of players)if(p.remote)syncRemote(p,false,dt);pressed.clear();touch.pick=false;return}
   const wasDark=isDark();
-  timeLeft-=dt;if(timeLeft<=0){timeLeft=0;end();return}
+  if(tut<0)timeLeft-=dt;if(timeLeft<=0){timeLeft=0;end();return}   // チュートリアルは時間が止まっている
   const el=ROUND-timeLeft,n=players.length,dd=D();
   updateDoors();moveBelt();
   if(isDark()&&!wasDark){actor=null;fx('bad','⚡ 停電！まわりしか見えないよ',true)}
@@ -790,7 +802,7 @@ function update(dt){
     orders.push({ids,done:ids.map(()=>0),t:tm,max:tm,uid:++uidSeq});actor=null;fx('order',size>1?`${size}品まとめての注文！`:'',true);
     nextOrder=Math.max(6,16-el/25)/(1+.3*(n-1))*dd.sp*(1+.6*(size-1));
   }
-  for(const o of orders)o.t-=dt;
+  if(tut<0)for(const o of orders)o.t-=dt;
   for(let i=orders.length-1;i>=0;i--)if(orders[i].t<=0){orders.splice(i,1);failed++;const was=score;score=Math.max(0,score-dd.pen);bd.pen+=was-score;actor=null;fx('bad','お客さんが帰っちゃった… -'+dd.pen,true)}
   for(const row of grid)for(const c of row){
     if(c.t==='R'){
@@ -815,7 +827,46 @@ function update(dt){
       if(!a.remote&&!hit(a.x-ux*push,a.y-uy*push,.3)){a.x-=ux*push;a.y-=uy*push}
       if(!b.remote&&!hit(b.x+ux*push,b.y+uy*push,.3)){b.x+=ux*push;b.y+=uy*push}}
   }
+  if(tut>=0)tutCheck();
   pressed.clear();touch.pick=false;
+}
+
+/* ---------- チュートリアル（本店・ひとり・時間無制限。手順どおりに進めると次へ） ---------- */
+const tutK=()=>{const t=document.body.classList.contains('touch');return{mv:t?'左下のスティック':'WASD（または矢印キー）',pk:t?'「持つ/置く」':'Space',ch:t?'「きる」を長押し':'F を長押し'}};
+function tutConts(){const a=players.map(p=>p.hold).filter(isCont);for(const row of grid)for(const c of row)if(isCont(c.item))a.push(c.item);return a}
+const tutHas=(kind,f)=>tutConts().some(c=>c.kind===kind&&f(c.items));
+const tutCells=t=>grid.flat().filter(c=>c.t===t);
+const tutCut=n=>[...players.map(p=>p.hold),...grid.flat().map(c=>c.item)].some(i=>i&&i.kind==='ing'&&i.name===n&&i.cut)||tutHas('plate',x=>x.includes(n));
+const TUT=[
+  {ls:'はじめに',t:k=>`まずは歩いてみよう。${k.mv}で動くよ`,ok:()=>Math.hypot(players[0].x-tutX0,players[0].y-tutY0)>1.5},
+  {ls:'① デザート：プリン',ord:'pudding',hl:'P',t:k=>`上に注文が来たよ！まずはお皿。光っているお皿の台の前で ${k.pk}`,ok:()=>delivered>=1||tutHas('plate',()=>1)},
+  {ls:'① デザート：プリン',hl:'Z',t:k=>`お皿を持ったまま、プリンの台に向かって ${k.pk}。お皿にプリンがのるよ`,ok:()=>delivered>=1||tutHas('plate',x=>x.includes('pudding'))},
+  {ls:'① デザート：プリン',hl:'D',t:k=>`できあがり！下の黄色い「特急レーン」に向かって ${k.pk} で流そう`,ok:()=>delivered>=1},
+  {ls:'② にぎり：マグロにぎり',ord:'maguro',hl:'R',t:k=>`シャリロボの前で ${k.pk}。5秒でシャリが3個できるよ`,ok:()=>delivered>=2||tutCells('R').some(c=>c.st!=='idle')||tutHas('plate',x=>x.includes('rice'))},
+  {ls:'② にぎり：マグロにぎり',hl:'TB',t:k=>`シャリを待つ間に、マグロを取ってまな板に置こう（どちらも ${k.pk}）`,ok:()=>delivered>=2||tutCells('B').some(c=>c.item&&c.item.name==='tuna')||tutCut('tuna')},
+  {ls:'② にぎり：マグロにぎり',hl:'B',t:k=>`まな板の前で、手をあけて ${k.ch}。マグロを切ろう`,ok:()=>delivered>=2||tutCut('tuna')},
+  {ls:'② にぎり：マグロにぎり',hl:'PRB',t:k=>`お皿にシャリと切ったマグロをのせよう。お皿を持ってシャリロボやまな板に ${k.pk}`,ok:()=>delivered>=2||tutHas('plate',x=>keyOf(x)===keyOf(['rice','tuna']))},
+  {ls:'② にぎり：マグロにぎり',hl:'D',t:k=>`マグロにぎりの完成！特急レーンへ流そう`,ok:()=>delivered>=2},
+  {ls:'③ 麺場：醤油ラーメン',ord:'ramen',hl:'MY',t:k=>`中華麺を取って、ゆで麺機に入れよう`,ok:()=>delivered>=3||tutCells('Y').some(c=>c.item&&c.item.name==='ramen')||tutHas('bowl',x=>x.includes('ramen'))},
+  {ls:'③ 麺場：醤油ラーメン',hl:'UQ',t:k=>`ゆでている間に、丼を取ってスープを入れよう（スープは丼にしか入らないよ）`,ok:()=>delivered>=3||tutHas('bowl',x=>x.includes('shoyu'))},
+  {ls:'③ 麺場：醤油ラーメン',hl:'Y',t:k=>`ゆで上がったら、丼を持ってゆで麺機に ${k.pk}。放っておくと麺がのびるので急いで！`,ok:()=>delivered>=3||tutHas('bowl',x=>keyOf(x)===keyOf(['ramen','shoyu']))},
+  {ls:'③ 麺場：醤油ラーメン',hl:'D',t:k=>`醤油ラーメンの完成！特急レーンへ流そう`,ok:()=>delivered>=3},
+  {ls:'④ ホット：唐揚げ',ord:'karaage',hl:'GF',t:k=>`右の仕切りの奥が揚場。唐揚げを取ってフライヤーに入れよう`,ok:()=>delivered>=4||tutCells('F').some(c=>c.item&&c.item.name==='karaage')||tutHas('plate',x=>x.includes('karaage'))},
+  {ls:'④ ホット：唐揚げ',hl:'PF',t:k=>`揚がったら、お皿を持ってフライヤーに ${k.pk}。放っておくとこげるよ！（揚場にもお皿の台があるよ）`,ok:()=>delivered>=4||tutHas('plate',x=>x.includes('karaage'))},
+  {ls:'④ ホット：唐揚げ',hl:'D',t:k=>`唐揚げの完成！特急レーンへ流そう`,ok:()=>delivered>=4},
+  {ls:'⑤ ゴミ箱',hl:'PX',t:k=>`まちがえた料理やいらないお皿はゴミ箱へ。お皿を持ってゴミ箱に ${k.pk}。中身があれば中身を、からっぽならお皿ごと捨てるよ`,ok:()=>tutTrash>0}];
+function tutEnter(){const s=TUT[tut];if(s&&s.ord&&!orders.some(o=>o.ids[0]===s.ord)){orders.push({ids:[s.ord],done:[0],t:999,max:999,uid:++uidSeq});actor=null;fx('order','',true)}}
+function tutCheck(){
+  let moved=false;while(tut<TUT.length&&TUT[tut].ok()){tut++;moved=true;if(tut<TUT.length)tutEnter()}
+  if(!moved)return;
+  if(tut>=TUT.length){tut=-1;state='tutdone';sfx.ok();show('tutEnd');return}
+  sfx.done();
+}
+function startTut(){mode=1;online=null;diff=0;stage=0;tut=0;tutTrash=0;tutKey='';init();custSlot=-1;autoOrders=false;tutX0=players[0].x;tutY0=players[0].y;tutEnter();state='play';show(null);sfx.start()}
+function tutBar(){
+  const el=$('tutBar'),on=tut>=0&&(state==='play'||state==='pause');
+  const key=on?tut+'|'+document.body.classList.contains('touch'):'';if(key===tutKey)return;tutKey=key;el.hidden=!on;
+  if(on){const s=TUT[tut];el.innerHTML=`<small>🔰 チュートリアル ${tut+1} / ${TUT.length}　${s.ls}</small>`;el.append(s.t(tutK()))}
 }
 
 /* ---------- 描画 ---------- */
@@ -1062,6 +1113,9 @@ function drawWorld(){
   const lbl=ST().practice&&pInfo?pInfo.rooms.map((R,q)=>[POS[lay[q]].name,R.mx+.5,R.my+.75]):ST().lbl;
   for(const [s,lx,ly] of lbl)g.fillText(s,lx*TS,ly*TS);
   if(state==='play'||state==='pause')for(const p of (online?players.filter(q=>q.slot===me):players)){const tg=target(p);if(tg){g.strokeStyle=p.color;g.lineWidth=4;g.setLineDash([8,6]);g.strokeRect(tg.c*TS+3,tg.r*TS+3,TS-6,TS-6);g.setLineDash([])}}
+  // チュートリアル：次に使う台を光らせる
+  if(tut>=0&&TUT[tut]&&TUT[tut].hl&&state==='play'){const hl=TUT[tut].hl;g.save();g.strokeStyle='#ffd54a';g.lineWidth=5;g.globalAlpha=.55+.45*Math.sin(belt*6);
+    for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(hl.includes(grid[r][c].t))g.strokeRect(c*TS+2,r*TS+2,TS-4,TS-4);g.restore()}
   [...players].sort((a,b)=>a.y-b.y).forEach(drawPlayer);
   if(isDark())drawDark();
 }
@@ -1082,7 +1136,7 @@ const shopBtns=SHOPK.map((k,i)=>{const b=document.createElement('button');b.clas
   b.addEventListener('pointerdown',e=>{e.preventDefault();buy(k)});$('shop').append(b);return b});
 $('wUp').addEventListener('pointerdown',e=>{e.preventDefault();walletUp()});
 function hud(){
-  $('score').textContent=score;if($('diffPill').textContent!==D().name)$('diffPill').textContent=D().name;const s=Math.ceil(timeLeft);$('time').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  $('score').textContent=score;if($('diffPill').textContent!==D().name)$('diffPill').textContent=D().name;const s=Math.ceil(timeLeft);$('time').textContent=tut>=0?'∞':Math.floor(s/60)+':'+String(s%60).padStart(2,'0');tutBar();
   $('timePill').classList.toggle('warn',state==='play'&&timeLeft<=20);
   const k=orders.map(o=>o.uid+':'+o.done.join('')).join()+'|'+(canShop()&&state==='play');
   if(k!==lastOrdersKey){lastOrdersKey=k;const el=$('orders');
@@ -1108,9 +1162,9 @@ function hud(){
 }
 
 /* ---------- 画面遷移 ---------- */
-const OV=['title','result','pause','net','lobby','rank','modeSel'];
+const OV=['title','result','pause','net','lobby','rank','modeSel','tutEnd'];
 function show(id){OV.forEach(i=>$(i).hidden=i!==id)}
-function start(m){mode=m;online=null;diff=prefDiff;stage=prefStage;init();
+function start(m){tut=-1;mode=m;online=null;diff=prefDiff;stage=prefStage;init();
   // ふたりで客が人なら、1人が客・もう1人が料理（ランダムならここで決める）
   custSlot=mode===2?pickCust([0,1]):-1;
   if(custSlot>=0)players=players.filter(p=>p.slot!==custSlot);
@@ -1307,7 +1361,8 @@ function showBreakdown(){
 function end(){bd.stage=Math.round(score*ST().bonus);score+=bd.stage;state='result';showResult()}
 // ラスト10秒のカウントダウン（音。数字は draw で出す）
 function countdown(){if(timeLeft>10||timeLeft<=0)return;const s=Math.ceil(timeLeft);if(s!==lastCount){lastCount=s;tone(s<=3?1175:880,.14,'sine',.1)}}
-function toTitle(){state='title';mode=1;custSlot=-1;diff=prefDiff;stage=prefStage;init();show('title');renderDiff();showTitleBest();lastOrdersKey='x'}
+function toTitle(){tut=-1;state='title';mode=1;custSlot=-1;diff=prefDiff;stage=prefStage;init();show('title');renderDiff();showTitleBest();lastOrdersKey='x'}
+$('bTut').onclick=startTut;$('teAgain').onclick=startTut;$('teGo').onclick=()=>{toTitle();openModeSel(1)};$('teTitle').onclick=toTitle;
 $('b1').onclick=()=>openModeSel(1);$('b2').onclick=()=>openModeSel(2);
 $('again').onclick=()=>{if(online==='host')hostRound();else if(!online)start(mode)};
 $('toTitle').onclick=()=>{if(online==='host'){state='lobby';initWorld();custSlot=-1;buildPlayers();refreshLobby();show('lobby')}else if(online==='client')leaveOnline('');else toTitle()};
