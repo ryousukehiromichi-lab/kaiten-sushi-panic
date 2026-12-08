@@ -322,18 +322,19 @@ const STAGES=[
         "X...#.....S...I",
         "==..#.........K",
         "=====UZ#XDDDDP="]},
-  {name:'からくり屋敷店',star:4,bonus:.5,hot:(c,r)=>c>=5&&c<=9&&r<=2,lane:7,note:'小部屋だらけのお屋敷。6つの部屋が廊下でつながり、部屋の入口（壱・弐）が12秒ごとに入れかわって開け閉めする。材料は部屋ごとにばらばらで、壁の台ごしに受け渡しもできる',
-   lbl:[['麺場',2,2.75],['ホット（揚場）',7,2.75],['軍艦',12,2.75],['にぎり',2.5,7.75],['デザート・丼',11.5,7.75]],
-   spawn:[[2.5,4.5],[7.5,6.5],[11.5,4.5],[3.5,6.5],[7.5,1.5],[11.5,6.5]],
-   map:["=MOY#GEHFF#NIK=",
-        "Y...Q.....=...R",
-        "#...W.....#...P",
-        "=a=b==a#b==b=a=",
-        "P.............X",
-        "=aB=b=b#a=aZ=b=",
-        "T....=...=....U",
-        "S....B...#....X",
-        "=RRXP=DDD=##P#="]},
+  // C 外周の回転ベルト：置いた物が時計回りにぐるぐる回り続ける。どの部屋からでも取れる
+  {name:'からくり屋敷店',star:4,bonus:.5,hot:(c,r)=>c>=6&&c<=8&&r<=2,lane:0,note:'小部屋だらけのお屋敷。6つの部屋が廊下でつながり、入口（壱・弐）が12秒ごとに入れかわる。外周を回転ベルトがぐるぐる回っていて、置いた物は回り続けるので部屋から部屋へ運べる',
+   lbl:[['麺場',2.5,2.75],['揚場',7,2.75],['軍艦',11.5,2.75],['にぎり',2.5,6.75],['レーン',7,6.75],['デザート',11.5,6.75]],
+   spawn:[[2.5,4.5],[7.5,4.5],[11.5,4.5],[4.5,4.5],[9.5,4.5],[12.5,4.5]],
+   map:["CCCCCCCCCCCCCCC",
+        "C.YY.QFF.G.KR.C",
+        "C....W...H....C",
+        "CaMOb=aEb=bNIaC",
+        "C.............C",
+        "CbTSa=bPa=aZUbC",
+        "C....B...P....C",
+        "C.BR.XDD.R.PX.C",
+        "CCCCCCCCCCCCCCC"]},
   {name:'練習道場',practice:1,bonus:0,hot:(c,r)=>{const q=pInfo?pInfo.rid[r][c]:-1;return q>=0&&lay[q]===3},lbl:[],note:'特別ステージ。4つのポジションが壁で分かれた部屋になり、開店のたびに部屋の形・大きさ・台の並び・場所がぜんぶランダムに変わる。人のいる部屋に注文が順番に同じ数ずつ入る'}];
 /* 練習道場：開店のたびに地図を作り直す。
    横の仕切りの高さ、上下それぞれの縦の仕切りの位置（ときどき折れ曲がってL字の部屋になる）、台の並びがランダム。
@@ -500,6 +501,20 @@ function ing(n){return{kind:'ing',name:n,cut:false,prog:0}}
 let bd={food:0,tip:0,set:0,pen:0,stage:0},lastCount=0;   // bd 点数の内訳
 function buildGrid(){
   grid=(ST().practice?practiceMap():ST().map).map(r=>[...r].map(t=>({t,item:null,st:'idle',tm:0,sv:0,op:t==='b'})));
+  // 回転ベルト：外周を時計回りにたどった順番
+  beltLoop=null;beltStep=0;beltShown=0;
+  if(grid[0][0].t==='C'){beltLoop=[];
+    for(let c=0;c<COLS;c++)beltLoop.push([c,0]);for(let r=1;r<ROWS;r++)beltLoop.push([COLS-1,r]);
+    for(let c=COLS-2;c>=0;c--)beltLoop.push([c,ROWS-1]);for(let r=ROWS-2;r>0;r--)beltLoop.push([0,r]);
+    beltLoop.forEach(([c,r],i)=>{const n=beltLoop[(i+1)%beltLoop.length];grid[r][c].bd=[n[0]-c,n[1]-r]});
+  }
+}
+// 回転ベルト：BSTEP 秒ごとに1マス進む。beltStep は今のマス目の段数（参加する人は店長の段数 beltShown）
+const BSTEP=.5;let beltLoop=null,beltStep=0,beltShown=0;
+const beltPhase=()=>Math.max(0,(ROUND-timeLeft)/BSTEP);
+function moveBelt(){
+  if(!beltLoop)return;const n=Math.floor(beltPhase()),L=beltLoop.length;
+  while(beltStep<n){const its=beltLoop.map(([c,r])=>grid[r][c].item);beltLoop.forEach(([c,r],i)=>grid[r][c].item=its[(i-1+L)%L]);beltStep++}
 }
 // 歩ける床か（動く歩道と、開いている仕切りも歩ける）
 const walkable=cell=>cell.t==='.'||!!FLOW[cell.t]||(!!DOOR[cell.t]&&cell.op);
@@ -743,7 +758,7 @@ function update(dt){
   const wasDark=isDark();
   timeLeft-=dt;if(timeLeft<=0){timeLeft=0;end();return}
   const el=ROUND-timeLeft,n=players.length,dd=D();
-  updateDoors();
+  updateDoors();moveBelt();
   if(isDark()&&!wasDark){actor=null;fx('bad','⚡ 停電！まわりしか見えないよ',true)}
   countdown();
   // お客さん：お客さんが人なら注文は自動で来ない。コインがたまり、ボタンの待ち時間が減る
@@ -908,6 +923,14 @@ function drawTile(c,r,cell){
     for(let k=0;k<3;k++)g.fillRect(x+8,y+9+k*17,TS-16,10);
     g.fillStyle='#ffd54a';g.font='800 13px "M PLUS Rounded 1c",sans-serif';g.textAlign='center';g.fillText(t==='a'?'壱':'弐',x+TS/2,y+TS/2+5);return;
   }
+  if(t==='C'){
+    // 回転ベルト：進む向きに矢じるしが流れる（上にのった物は drawWorld でまとめて描く）
+    g.fillStyle='#565d68';g.fillRect(x,y,TS,TS);g.fillStyle='#6f7783';g.fillRect(x+3,y+3,TS-6,TS-6);
+    const [dx,dy]=cell.bd||[1,0],f=(beltPhase()%1)*TS;g.save();g.beginPath();g.rect(x+3,y+3,TS-6,TS-6);g.clip();g.fillStyle='#9aa3ae';
+    for(let k=-1;k<3;k++){const o=k*TS/2+(f%(TS/2))-TS/2,cx2=x+TS/2+dx*o,cy2=y+TS/2+dy*o;
+      g.beginPath();g.moveTo(cx2+dx*8,cy2+dy*8);g.lineTo(cx2-dx*6-dy*12,cy2-dy*6-dx*12);g.lineTo(cx2-dx*6+dy*12,cy2-dy*6+dx*12);g.closePath();g.fill()}
+    g.restore();return;
+  }
   if(t==='~'){
     // 海：ゆれる波
     g.fillStyle='#2f78b8';g.fillRect(x,y,TS,TS);g.strokeStyle='#8cc4ec';g.lineWidth=2;
@@ -1029,6 +1052,10 @@ function drawEdgeMarks(){
 }
 function drawWorld(){
   for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)drawTile(c,r,grid[r][c]);
+  // 回転ベルトの上の物：今のマスを中心に、次のマスへ向かってなめらかに動かす
+  if(beltLoop){const L=beltLoop.length,k=Math.max(0,Math.min(1,beltPhase()-(online==='client'?beltShown:beltStep)))-.5;
+    beltLoop.forEach(([c,r],i)=>{const it=grid[r][c].item;if(!it)return;const b=beltLoop[(i+(k>=0?1:L-1))%L],f=Math.abs(k);
+      drawItem(it,(c+(b[0]-c)*f+.5)*TS,(r+(b[1]-r)*f+.5)*TS-2,44)})}
   g.fillStyle='#1f3550';g.font='800 13px "M PLUS Rounded 1c",sans-serif';g.textAlign='center';
   if(ST().lane){g.fillStyle='#ffd54a';g.fillText('特急レーン ➡',ST().lane*TS,8*TS+14)}
   g.fillStyle='#1f355033';g.font='800 22px "M PLUS Rounded 1c",sans-serif';
@@ -1288,7 +1315,7 @@ $('quit').onclick=toTitle;
 $('resume').onclick=()=>{state='play';show(null)};
 
 /* ---------- オンライン ---------- */
-const PREFIX='kaiten-sushi-panic-v10-';   // 中身が変わったら上げる（古いページの人が新しい部屋に入らないように）
+const PREFIX='kaiten-sushi-panic-v11-';   // 中身が変わったら上げる（古いページの人が新しい部屋に入らないように）
 // つながり方の候補。PeerJS 1.5.4 に入っている既定の TURN（*.turn.peerjs.com）は 2026年12月時点で名前が引けず使えないため、STUN だけを明示する。
 // TURN サーバーを用意したら、ここに {urls:'turns:…:443?transport=tcp',username:'…',credential:'…'} の形で足す。
 const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
@@ -1419,7 +1446,7 @@ function snap(){
     // お客さん：お客さん（自動か、だれが客か、コイン、財布、ボタンの待ち時間）と、ロビーの設定
     cu:[autoOrders?1:0,custSlot,Math.floor(coins),wlv,SHOPK.map(k=>+(cds[k]||0).toFixed(1))],cm:custMode,cw:custWho,wn:wantSlots(),
     // ステージ、からくり仕切りの開け閉め、点数の内訳
-    sg:stage,ly:ST().practice&&pmap?lay.join('')+pmap.join(''):'',gd:grid.flat().filter(c=>DOOR[c.t]).map(c=>c.op?1:0).join(''),bd:[bd.food,bd.tip,bd.set,bd.pen,bd.stage]};
+    bs:beltStep,sg:stage,ly:ST().practice&&pmap?lay.join('')+pmap.join(''):'',gd:grid.flat().filter(c=>DOOR[c.t]).map(c=>c.op?1:0).join(''),bd:[bd.food,bd.tip,bd.set,bd.pen,bd.stage]};
 }
 
 // ---- 参加する人 ----
@@ -1450,6 +1477,7 @@ function applySnap(s){
   {const l=String(s.ly||'');if(ST().practice&&l!==(lay.join('')+(pmap||[]).join(''))&&setPractice(l))buildGrid()}
   {const gd=String(s.gd||''),ds=grid.flat().filter(c=>DOOR[c.t]);ds.forEach((c,i)=>c.op=gd[i]==='1')}
   if(Array.isArray(s.bd)){const b=s.bd.map(x=>+x||0);bd={food:b[0],tip:b[1],set:b[2],pen:b[3],stage:b[4]}}
+  beltShown=Math.max(0,+s.bs||0);
   score=+s.sc||0;timeLeft=+s.t||0;ready=+s.rd||0;delivered=+s.dl||0;failed=+s.fl||0;
   if(Array.isArray(s.cu)){autoOrders=!!s.cu[0];custSlot=Number.isInteger(s.cu[1])&&s.cu[1]<MAXP?s.cu[1]:-1;coins=+s.cu[2]||0;
     wlv=Math.min(WALLET.length-1,Math.max(0,s.cu[3]|0));const c=Array.isArray(s.cu[4])?s.cu[4]:[];SHOPK.forEach((k,i)=>cds[k]=+c[i]||0)}
@@ -1495,7 +1523,7 @@ function clientStep(dt){
   belt+=dt;flash=Math.max(0,flash-dt);
   for(const p of players)if(p!==local){p.x+=(p.tx-p.x)*Math.min(1,dt*14);p.y+=(p.ty-p.y)*Math.min(1,dt*14);if(Math.abs(p.tx-p.x)>.01)p.bob+=dt*12}
   chopHeld=false;
-  if(state==='play'&&ready<=0)countdown();
+  if(state==='play'&&ready<=0){countdown();timeLeft=Math.max(0,timeLeft-dt)}   // 次の知らせが来るまで時計を進める（ベルトの動きをなめらかに）
   if(state==='play'&&local&&ready<=0){
     const inp=inputFor(0);move(local,inp,dt);flowPush(local,dt);if(inp.pick)pickSeq++;chopHeld=inp.chop;
     if(local.chop&&chopHeld){chopTick+=dt;if(chopTick>.12){chopTick=0;sfx.chop()}}
