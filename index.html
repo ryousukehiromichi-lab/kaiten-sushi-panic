@@ -661,9 +661,8 @@ function interact(p){
   if(t==='P'||t==='U'){if(!h){p.hold={kind:t==='P'?'plate':'bowl',items:[]};fx('pick')}return}
   if(t==='X'){
     if(!h)return;
-    // お皿・丼：中身があれば中身だけ捨てる。からっぽならお皿・丼ごと捨てる（お皿と丼は台からいくらでも取れる）
-    if(isCont(h)&&h.items.length){h.items=[];fx('trash','中身を捨てたよ（もう一度押すと'+(h.kind==='bowl'?'丼':'お皿')+'ごと捨てる）')}
-    else{p.hold=null;if(isCont(h)){tutTrash=1;fx('trash',(h.kind==='bowl'?'丼':'お皿')+'を捨てたよ')}else fx('trash')}
+    // お皿・丼は中身ごと1回で捨てる（お皿と丼は台からいくらでも取れる）
+    p.hold=null;if(isCont(h)){tutTrash=1;fx('trash',(h.kind==='bowl'?'丼':'お皿')+'ごと捨てたよ')}else fx('trash');
     return;
   }
   if(t==='Y'||t==='F'){
@@ -854,7 +853,7 @@ const TUT=[
   {ls:'④ ホット：唐揚げ',ord:'karaage',hl:'GF',t:k=>`右の仕切りの奥が揚場。唐揚げを取ってフライヤーに入れよう`,ok:()=>delivered>=4||tutCells('F').some(c=>c.item&&c.item.name==='karaage')||tutHas('plate',x=>x.includes('karaage'))},
   {ls:'④ ホット：唐揚げ',hl:'PF',t:k=>`揚がったら、お皿を持ってフライヤーに ${k.pk}。放っておくとこげるよ！（揚場にもお皿の台があるよ）`,ok:()=>delivered>=4||tutHas('plate',x=>x.includes('karaage'))},
   {ls:'④ ホット：唐揚げ',hl:'D',t:k=>`唐揚げの完成！特急レーンへ流そう`,ok:()=>delivered>=4},
-  {ls:'⑤ ゴミ箱',hl:'PX',t:k=>`まちがえた料理やいらないお皿はゴミ箱へ。お皿を持ってゴミ箱に ${k.pk}。中身があれば中身を、からっぽならお皿ごと捨てるよ`,ok:()=>tutTrash>0}];
+  {ls:'⑤ ゴミ箱',hl:'PX',t:k=>`まちがえた料理やいらないお皿はゴミ箱へ。お皿を持ってゴミ箱に ${k.pk}。中身ごと1回で捨てられるよ`,ok:()=>tutTrash>0}];
 function tutEnter(){const s=TUT[tut];if(s&&s.ord&&!orders.some(o=>o.ids[0]===s.ord)){orders.push({ids:[s.ord],done:[0],t:999,max:999,uid:++uidSeq});actor=null;fx('order','',true)}}
 function tutCheck(){
   let moved=false;while(tut<TUT.length&&TUT[tut].ok()){tut++;moved=true;if(tut<TUT.length)tutEnter()}
