@@ -298,31 +298,42 @@ const COLS=15,ROWS=9,TS=64,ROUND=180;
 const BASE_LBL=[['にぎり・軍艦',2.6,6.9],['麺場・デザート',7.3,6.9],['ホット',12.5,2.6],['（揚場）',12.5,3.0]];
 const STAGES=[
   {name:'本店',star:1,bonus:0,map:MAP,hot:c=>c>10,lane:4,lbl:BASE_LBL,note:'いつものお店。ギミックなし'},
-  {name:'港の市場店',star:2,bonus:.15,hot:c=>c>10,lane:4,lbl:BASE_LBL,note:'動く歩道（矢印の床）に乗ると流される',
-   map:["#TSRR#MOYY#GEH#",
-        "B.........#...F",
-        "B.<<<<<<<.#...F",
-        "N...#B#QW.#...#",
-        "I.>>>>>>>>>>..#",
-        "K.........#...P",
-        "P..<<<<<<.#...X",
-        "#.........#...#",
-        "#XDDDD#ZU######"]},
-  {name:'雷雨の夜店',star:3,bonus:.3,hot:c=>c<4,lane:11,dark:1,note:'ときどき停電！自分のまわりしか見えなくなる（左右が反対のお店）',
-   lbl:[['にぎり・軍艦',12.4,6.9],['麺場・デザート',7.7,6.9],['ホット',2.5,2.6],['（揚場）',2.5,3.0]],
-   spawn:[[11.5,5.5],[7.5,5.5],[2.5,4.5],[9.5,1.5],[6.5,2.5],[2.5,7.5]],
-   map:MAP.map(r=>[...r].reverse().join(''))},
-  {name:'からくり屋敷店',star:4,bonus:.5,hot:c=>c>10,lane:4,lbl:BASE_LBL,note:'仕切りが12秒ごとに動いて、通れる道が変わる',
-   spawn:[[3.5,5.5],[7.5,5.5],[12.5,4.5],[3.5,1.5],[8.5,2.5],[12.5,7.5]],
-   map:["#TSRR#MOYY#GEH#",
-        "B....b....#...F",
-        "B....b....#...F",
-        "N...#B#QW.#...#",
-        "I.....a...b...#",
-        "K....a....#...P",
-        "P....a....#...X",
-        "#.........a...#",
-        "#XDDDD#ZU######"]},
+  // ~ 海（歩けない・物も置けない） / = 壁（物は置けない）
+  {name:'港の市場店',star:2,bonus:.15,hot:c=>c>10,lane:4,lbl:BASE_LBL,note:'海ぎわのお店。揚場は海の上の桟橋で、動く歩道（矢印の床）の橋でつながる。乗ると流される',
+   spawn:[[3.5,5.5],[7.5,5.5],[12.5,5.5],[5.5,1.5],[8.5,1.5],[11.5,6.5]],
+   map:["#TSRR#MOYY~GEH~",
+        "B.........~...F",
+        "B.<<<<<<<.~...F",
+        "N...#B#QW.~...~",
+        "I.>>>>>>>>>>>.~",
+        "K.........~...P",
+        "P..<<<<<<.~...X",
+        "~.....~~..~~~~~",
+        "~XDDDD~~ZU~~~~~"]},
+  {name:'雷雨の夜店',star:3,bonus:.3,hot:c=>c<4,lane:11,dark:1,note:'ときどき停電！自分のまわりしか見えなくなる（でこぼこの形のお店。揚場は左上）',
+   lbl:[['にぎり・軍艦',12.4,6.9],['麺場・デザート',7.5,6.9],['ホット',2.5,2.6],['（揚場）',2.5,3.0]],
+   spawn:[[11.5,5.5],[7.5,5.5],[2.5,4.5],[11.5,3.5],[6.5,2.5],[2.5,6.5]],
+   map:["#HEG#====#YYOM=",
+        "F...#====#....=",
+        "F.........WQ..=",
+        "#...#B#RR.....B",
+        "#.............B",
+        "P...#.....T...N",
+        "X...#.....S...I",
+        "==..#.........K",
+        "=====UZ#XDDDDP="]},
+  {name:'からくり屋敷店',star:4,bonus:.5,hot:(c,r)=>c>10&&r>4,lane:4,note:'まん中に中庭のあるお屋敷。仕切りが12秒ごとに動いて、上の廊下と下の通路のどちらかしか通れない（揚場は右下）',
+   lbl:[['にぎり・軍艦',2.4,3.6],['麺場・デザート',11,2.6],['ホット',12.5,6.6],['（揚場）',12.5,7.0]],
+   spawn:[[2.5,5.5],[8.5,6.5],[12.5,6.5],[3.5,1.5],[10.5,2.5],[12.5,5.5]],
+   map:["=#TSRR#MOYYQW#=",
+        "B.....a......#=",
+        "B...=====....#=",
+        "N...=====....#=",
+        "I...=====.#GEH=",
+        "K.....b...a...F",
+        "P.....b...#...F",
+        "#.....b...b...X",
+        "=XDDDD#ZU#==P#="]},
   {name:'練習道場',practice:1,bonus:0,hot:(c,r)=>{const q=pInfo?pInfo.rid[r][c]:-1;return q>=0&&lay[q]===3},lbl:[],note:'特別ステージ。4つのポジションが壁で分かれた部屋になり、開店のたびに部屋の形・大きさ・台の並び・場所がぜんぶランダムに変わる。人のいる部屋に注文が順番に同じ数ずつ入る'}];
 /* 練習道場：開店のたびに地図を作り直す。
    横の仕切りの高さ、上下それぞれの縦の仕切りの位置（ときどき折れ曲がってL字の部屋になる）、台の並びがランダム。
@@ -596,7 +607,7 @@ function hit(x,y,rad){
     if(solid(c,r)){const nx=Math.max(c,Math.min(x,c+1)),ny=Math.max(r,Math.min(y,r+1));if((x-nx)**2+(y-ny)**2<rad*rad)return true}
   return false;
 }
-function target(p){const c=Math.floor(p.x)+p.dx,r=Math.floor(p.y)+p.dy;if(c<0||r<0||c>=COLS||r>=ROWS)return null;const cell=grid[r][c];return walkable(cell)||DOOR[cell.t]||cell.t==='='?null:{c,r,cell}}
+function target(p){const c=Math.floor(p.x)+p.dx,r=Math.floor(p.y)+p.dy;if(c<0||r<0||c>=COLS||r>=ROWS)return null;const cell=grid[r][c];return walkable(cell)||DOOR[cell.t]||cell.t==='='||cell.t==='~'?null:{c,r,cell}}
 
 /* ---------- 盛りつけ ---------- */
 function addToPlate(pl,it){
@@ -896,6 +907,12 @@ function drawTile(c,r,cell){
     g.fillStyle=soon?'#d6402f':'#6d3b2a';g.fillRect(x+3,y+3,TS-6,TS-6);g.fillStyle='#8c5440';
     for(let k=0;k<3;k++)g.fillRect(x+8,y+9+k*17,TS-16,10);
     g.fillStyle='#ffd54a';g.font='800 13px "M PLUS Rounded 1c",sans-serif';g.textAlign='center';g.fillText(t==='a'?'壱':'弐',x+TS/2,y+TS/2+5);return;
+  }
+  if(t==='~'){
+    // 海：ゆれる波
+    g.fillStyle='#2f78b8';g.fillRect(x,y,TS,TS);g.strokeStyle='#8cc4ec';g.lineWidth=2;
+    for(let k=0;k<3;k++){const yy=y+12+k*20,o=Math.sin(belt*2+c+k)*4;g.beginPath();g.moveTo(x+6+o,yy);g.quadraticCurveTo(x+16+o,yy-6,x+26+o,yy);g.quadraticCurveTo(x+36+o,yy+6,x+46+o,yy);g.stroke()}
+    return;
   }
   if(t==='='){
     // 練習道場の部屋の仕切り壁（物は置けない）
@@ -1271,7 +1288,7 @@ $('quit').onclick=toTitle;
 $('resume').onclick=()=>{state='play';show(null)};
 
 /* ---------- オンライン ---------- */
-const PREFIX='kaiten-sushi-panic-v8-';   // 中身が変わったら上げる（古いページの人が新しい部屋に入らないように）
+const PREFIX='kaiten-sushi-panic-v9-';   // 中身が変わったら上げる（古いページの人が新しい部屋に入らないように）
 // つながり方の候補。PeerJS 1.5.4 に入っている既定の TURN（*.turn.peerjs.com）は 2026年12月時点で名前が引けず使えないため、STUN だけを明示する。
 // TURN サーバーを用意したら、ここに {urls:'turns:…:443?transport=tcp',username:'…',credential:'…'} の形で足す。
 const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
