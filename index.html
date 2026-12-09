@@ -45,6 +45,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "M PLUS Rounde
 .empty{opacity:.6;align-self:center;font-size:14px}
 .stage{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 10px 0 #0002,0 0 0 6px var(--ai)}
 canvas{display:block;width:100%;height:auto;background:#e9dcc3}
+/* 部屋一覧と観戦マーク */
+.rooms{display:flex;flex-direction:column;gap:6px;width:min(560px,100%)}
+.rooms button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;font-size:15px;padding:8px 14px}
+.rooms button small{font-size:12px;opacity:.85;white-space:nowrap}
+.rooms .none{opacity:.8;font-size:14px}
+#specMark{position:absolute;right:10px;top:10px;background:#000b;color:#fff;font-weight:800;font-size:14px;padding:4px 12px;border-radius:999px;pointer-events:none;z-index:2}
+#specMark[hidden]{display:none}
+body.spectating #touch{display:none!important}
 #toast{position:absolute;left:50%;top:11.5%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
 #toast .tm{background:#000c;color:#fff;padding:5px 16px;border-radius:999px;font-size:15px;white-space:nowrap;transition:opacity .3s;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
 #toast .tm.bad{background:#c0392bee;font-weight:800}#toast .tm.ok{background:#2e7d3ee6}#toast .tm.go{opacity:0}
@@ -68,7 +76,7 @@ input:focus-visible{outline:3px solid #ffd54a}
 .field{display:flex;align-items:center;gap:10px;font-weight:800}
 .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .msg{color:#ffd54a;font-weight:800;min-height:1.5em}
-.code{font-size:clamp(40px,8vw,64px)!important;letter-spacing:.2em;background:#fff;color:var(--red);border-radius:12px;padding:2px 18px}
+.code{font-size:clamp(34px,7vw,56px)!important;letter-spacing:.1em;background:#fff;color:var(--red);border-radius:12px;padding:2px 18px}
 #lList{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,160px));gap:8px}
 #lList li{background:#ffffff1c;border-radius:10px;padding:8px 10px;font-weight:800;display:flex;align-items:center;gap:8px;overflow:hidden;white-space:nowrap}
 #lList i{flex:none;width:16px;height:16px;border-radius:50%}
@@ -106,7 +114,7 @@ ol.podium li.gap{justify-content:center;opacity:.6;padding:0}
 .newrec{font-size:22px;font-weight:800;color:#ffd54a;min-height:1.3em;margin:0}
 @media(max-width:600px){.rk{grid-template-columns:1fr}}
 /* お客さん：注文モード（コインをためて自分で注文する） */
-#shop[hidden],#msSideRow[hidden],#lWhoRow[hidden]{display:none}
+#shop[hidden],#lWhoRow[hidden]{display:none}
 body.custview #touch{display:none!important}
 #custBadge{display:none}
 /* 広告（ゲームの下。遊んでいる最中は見えなくする。場所は空けたままなので画面は動かない） */
@@ -159,6 +167,7 @@ body.portrait #wallet{min-width:104px;padding:3px 8px}
   <div class="stage">
     <canvas id="cv" width="960" height="576"></canvas>
     <div id="toast"></div>
+    <div id="specMark" hidden></div>
     <div class="ov" id="title">
       <h2>回転すしキッチン・パニック！</h2>
       <p>注文が次々入る回転寿司の厨房。4つのポジションを回して、できた料理を下の「特急レーン」へ流そう。3分間でどれだけ稼げるかな？<br>お客さんを「人」にすると、🪙コインで注文する係になれます（数字キー <kbd>1</kbd>〜<kbd>0</kbd>、<kbd>Q</kbd> で財布アップ）。</p>
@@ -171,8 +180,8 @@ body.portrait #wallet{min-width:104px;padding:3px 8px}
       <div class="row"><span class="field">むずかしさ</span><div class="diff" id="dTitle"></div></div>
       <p id="tBest" class="rkTitle" hidden></p>
       <label class="field">なまえ<input id="tName" maxlength="10" placeholder="すし職人" autocomplete="off"></label>
-      <div class="btns"><button id="b1">ひとりで遊ぶ</button><button id="b2" class="alt">ふたりで協力</button><button id="b4">オンライン（最大6人）</button><button id="bTut" class="alt">🔰 チュートリアル</button><button id="bRank" class="alt">🏆 ランキング</button></div>
-      <p class="keys">1P：<kbd>WASD</kbd>移動 <kbd>Space</kbd>持つ/置く <kbd>F</kbd>長押しで切る　2P：<kbd>矢印</kbd>移動 <kbd>Enter</kbd>持つ/置く <kbd>右Shift</kbd>切る<br><kbd>Esc</kbd>一時停止　スマホは画面下のボタンで操作</p>
+      <div class="btns"><button id="b1">ひとりで遊ぶ</button><button id="b4">オンライン（最大6人）</button><button id="bTut" class="alt">🔰 チュートリアル</button><button id="bRank" class="alt">🏆 ランキング</button></div>
+      <p class="keys"><kbd>WASD</kbd>か<kbd>矢印</kbd>で移動 <kbd>Space</kbd>か<kbd>Enter</kbd>で持つ/置く <kbd>F</kbd>か<kbd>右Shift</kbd>長押しで切る<br><kbd>Esc</kbd>一時停止　スマホは画面下のボタンで操作</p>
     </div>
     <div class="ov" id="modeSel" hidden>
       <h2>ステージ</h2>
@@ -180,7 +189,6 @@ body.portrait #wallet{min-width:104px;padding:3px 8px}
       <p class="stNote" id="msStNote"></p>
       <h2>お客さんはだれ？</h2>
       <div class="diff" id="msCust"><button data-c="cpu">CPU（自動で注文が来る）</button><button data-c="human">人が注文する</button></div>
-      <div class="row" id="msSideRow"><span class="field" id="msSideLbl">客をやる人</span><div class="diff" id="msSide"></div></div>
       <p id="msNote"></p>
       <div class="btns"><button id="msGo">開店する！</button><button id="msBack" class="alt">もどる</button></div>
     </div>
@@ -204,18 +212,19 @@ body.portrait #wallet{min-width:104px;padding:3px 8px}
     </div>
     <div class="ov" id="net" hidden>
       <h2>オンライン対戦</h2>
-      <p>最大6人で1つの厨房を回そう。部屋をつくった人がコードを伝えて、ほかの人はそのコードで参加します。</p>
+      <p>最大6人で1つの厨房を回そう。開いている部屋には、だれでも入れます。営業中の部屋に入ると、次の回まで観戦になります。</p>
       <label class="field">なまえ<input id="nName" maxlength="10" placeholder="すし職人" autocomplete="off"></label>
-      <div class="btns"><button id="nHost">部屋をつくる</button></div>
-      <div class="row"><input id="nCode" maxlength="4" placeholder="コード4文字" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="nJoin" class="alt">参加する</button></div>
+      <div class="btns"><button id="nHost">部屋をつくる</button><button id="nScan" class="alt">🔄 部屋をさがす</button></div>
+      <div id="nRooms" class="rooms"></div>
       <p id="nMsg" class="msg"></p>
-      <p class="keys">アカウント不要。みんな同じページを開いてコードを入れるだけ。（学校や会社のネットワークではつながらないことがあります）</p>
+      <p class="keys">アカウント不要。みんな同じページを開いて、部屋をえらぶだけ。（学校や会社のネットワークではつながらないことがあります）</p>
       <button id="nBack" class="alt">もどる</button>
     </div>
     <div class="ov" id="lobby" hidden>
-      <p>部屋コード</p>
+      <p>オンラインの部屋</p>
       <h2 id="lCode" class="code"></h2>
-      <p>このコードを友達に伝えてね（最大6人）</p>
+      <p>「オンライン」の部屋一覧から、だれでも入れます（最大6人。営業中に来た人は観戦）</p>
+      <p id="lSpec" class="msg" hidden></p>
       <ul id="lList"></ul>
       <div class="row"><span class="field">むずかしさ</span><div class="diff" id="dLobby"></div></div>
       <div class="row"><span class="field">ステージ</span><div class="diff" id="lStage"></div></div>
@@ -232,7 +241,6 @@ body.portrait #wallet{min-width:104px;padding:3px 8px}
       <div class="diff" id="dRank"></div>
       <div class="rk">
         <section><h3>ひとり</h3><ol class="rl" id="rk1"></ol></section>
-        <section><h3>ふたり</h3><ol class="rl" id="rk2"></ol></section>
         <section><h3>オンライン</h3><ol class="rl" id="rko"></ol></section>
       </div>
       <p class="keys" id="rNote">記録はこの端末（ブラウザ）の中だけに保存されます</p>
@@ -607,7 +615,6 @@ function announceCust(){
 function init(){
   initWorld();
   players=[mk(0)];
-  if(mode===2)players.push(mk(1));
 }
 
 /* ---------- 音 ---------- */
@@ -1074,11 +1081,11 @@ function camTarget(){
 function layoutView(){
   const portrait=document.body.classList.contains('touch')&&innerHeight>innerWidth;
   document.body.classList.toggle('portrait',portrait);
-  const zoom=portrait&&!VIEW.full&&!(mode===2&&!online);
+  const zoom=portrait&&!VIEW.full&&!(online==='client'&&!local);   // 観戦中は全体を映す
   const cols=zoom?9:COLS;
   if(cols!==VIEW.cols){VIEW.cols=cols;cv.width=cols*TS;VIEW.cam=camTarget()}
   $('tView').textContent=zoom?'全体を見る':'ズーム';
-  $('tView').hidden=!portrait||(mode===2&&!online);
+  $('tView').hidden=!portrait||(online==='client'&&!local);
 }
 addEventListener('resize',layoutView);addEventListener('orientationchange',()=>setTimeout(layoutView,200));
 function draw(){
@@ -1145,6 +1152,9 @@ $('wUp').addEventListener('pointerdown',e=>{e.preventDefault();walletUp()});
 function hud(){
   $('score').textContent=score;if($('diffPill').textContent!==D().name)$('diffPill').textContent=D().name;const s=Math.ceil(timeLeft);$('time').textContent=tut>=0?'∞':Math.floor(s/60)+':'+String(s%60).padStart(2,'0');tutBar();
   document.body.classList.toggle('playing',state==='play');
+  {const spec=online==='client'&&me<0&&(state==='play'||state==='result'),n=online?specNames.length:0,m=$('specMark'),on=!!online&&(state==='play'||state==='result')&&(n>0||spec);
+   document.body.classList.toggle('spectating',spec&&state==='play');
+   const txt=on?(spec?'👀 観戦中（次の回から参加）':'👀 観戦')+(n?` ${n}人`:''):'';if(m.textContent!==txt)m.textContent=txt;m.hidden=!on}
   $('timePill').classList.toggle('warn',state==='play'&&timeLeft<=20);
   const k=orders.map(o=>o.uid+':'+o.done.join('')).join()+'|'+(canShop()&&state==='play');
   if(k!==lastOrdersKey){lastOrdersKey=k;const el=$('orders');
@@ -1173,8 +1183,7 @@ function hud(){
 const OV=['title','result','pause','net','lobby','rank','modeSel','tutEnd'];
 function show(id){OV.forEach(i=>$(i).hidden=i!==id)}
 function start(m){tut=-1;mode=m;online=null;diff=prefDiff;stage=prefStage;init();
-  // ふたりで客が人なら、1人が客・もう1人が料理（ランダムならここで決める）
-  custSlot=mode===2?pickCust([0,1]):-1;
+  custSlot=-1;
   if(custSlot>=0)players=players.filter(p=>p.slot!==custSlot);
   announceCust();state='play';show(null);sfx.start()}
 
@@ -1184,18 +1193,12 @@ function openModeSel(m){selMode=m;stage=prefStage;if(custWho!=='r'&&custWho>1)cu
 function setOn(box,f){[...box.children].forEach(b=>{const on=f(b);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})}
 function renderModeSel(){
   setOn($('msCust'),b=>b.dataset.c===custMode);
-  const h=custMode==='human',two=selMode===2;
-  $('msSideRow').hidden=!(h&&two);
-  const box=$('msSide');
-  if(!box.children.length)[[0,'1P が客'],[1,'2P が客'],['r','🎲 ランダム']].forEach(([v,t])=>{const b=document.createElement('button');b.dataset.w=v;b.textContent=t;box.append(b)});
-  setOn(box,b=>String(custWho)===b.dataset.w);
+  const h=custMode==='human';
   $('msNote').textContent=!h?'いつもどおり、お客さんの注文が自動で入ります。'
-    :two?'客の人は数字キー1〜0かマウスでコインを使って注文。料理の人はWASDか矢印キーで動きます。'
     :'注文も料理も自分でします。たまったコインで注文ボタン（1〜0キー）を押そう。';
   if(h)$('msNote').textContent+='（むずかしいほど、客のコインが速くたまり、たくさん注文できます）';
 }
 $('msCust').onclick=e=>{const c=e.target.dataset&&e.target.dataset.c;if(!c)return;custMode=c;renderModeSel()};
-$('msSide').onclick=e=>{const w=e.target.dataset&&e.target.dataset.w;if(w==null)return;custWho=w==='r'?'r':+w;renderModeSel()};
 $('msGo').onclick=()=>start(selMode);
 $('msBack').onclick=()=>show('title');
 
@@ -1299,9 +1302,9 @@ function showRank(){
   [...$('rView').children].forEach(b=>b.classList.toggle('on',b.dataset.v===rankView));
   $('rNote').textContent=rankView==='local'?'この端末（ブラウザ）の中だけの記録です':rankView==='day'?`今日（${jstDay()}・日本時間）のみんなの記録`:'これまでのみんなの記録';
   show('rank');
-  if(rankView==='local'){const all=loadRank();for(const c of ['1','2','o'])fillRank($('rk'+c),Array.isArray(all[rankDiff+'-'+c])?all[rankDiff+'-'+c]:[],-1,3);return}
+  if(rankView==='local'){const all=loadRank();for(const c of ['1','o'])fillRank($('rk'+c),Array.isArray(all[rankDiff+'-'+c])?all[rankDiff+'-'+c]:[],-1,3);return}
   const my=++rankSeq,day=rankView==='day'?jstDay():null;
-  for(const c of ['1','2','o']){const ol=$('rk'+c);ol.textContent='';const li=document.createElement('li');li.textContent='読み込み中…';ol.append(li);
+  for(const c of ['1','o']){const ol=$('rk'+c);ol.textContent='';const li=document.createElement('li');li.textContent='読み込み中…';ol.append(li);
     sbTop(rankDiff,c,day,3).then(l=>{if(my===rankSeq)fillRank(ol,l,-1,3)}).catch(()=>{if(my===rankSeq){ol.textContent='';const e=document.createElement('li');e.textContent='読み込めませんでした';ol.append(e)}})}
 }
 $('rView').onclick=e=>{const v=e.target.dataset&&e.target.dataset.v;if(!v)return;rankView=v;showRank()};
@@ -1377,14 +1380,14 @@ function end(){bd.stage=Math.round(score*ST().bonus);score+=bd.stage;state='resu
 function countdown(){if(timeLeft>10||timeLeft<=0)return;const s=Math.ceil(timeLeft);if(s!==lastCount){lastCount=s;tone(s<=3?1175:880,.14,'sine',.1)}}
 function toTitle(){tut=-1;state='title';mode=1;custSlot=-1;diff=prefDiff;stage=prefStage;init();show('title');renderDiff();showTitleBest();lastOrdersKey='x'}
 $('bTut').onclick=startTut;$('teAgain').onclick=startTut;$('teGo').onclick=()=>{toTitle();openModeSel(1)};$('teTitle').onclick=toTitle;
-$('b1').onclick=()=>openModeSel(1);$('b2').onclick=()=>openModeSel(2);
+$('b1').onclick=()=>openModeSel(1);
 $('again').onclick=()=>{if(online==='host')hostRound();else if(!online)start(mode)};
-$('toTitle').onclick=()=>{if(online==='host'){state='lobby';initWorld();custSlot=-1;buildPlayers();refreshLobby();show('lobby')}else if(online==='client')leaveOnline('');else toTitle()};
+$('toTitle').onclick=()=>{if(online==='host'){state='lobby';initWorld();custSlot=-1;promoteSpecs();buildPlayers();refreshLobby();show('lobby')}else if(online==='client')leaveOnline('');else toTitle()};
 $('quit').onclick=toTitle;
 $('resume').onclick=()=>{state='play';show(null)};
 
 /* ---------- オンライン ---------- */
-const PREFIX='kaiten-sushi-panic-v11-';   // 中身が変わったら上げる（古いページの人が新しい部屋に入らないように）
+const PREFIX='kaiten-sushi-panic-v12-';   // 中身が変わったら上げる（古いページの人が新しい部屋に入らないように）
 // つながり方の候補。PeerJS 1.5.4 に入っている既定の TURN（*.turn.peerjs.com）は 2026年12月時点で名前が引けず使えないため、STUN だけを明示する。
 // TURN サーバーを用意したら、ここに {urls:'turns:…:443?transport=tcp',username:'…',credential:'…'} の形で足す。
 const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
@@ -1424,33 +1427,72 @@ function p2p(code,host){
         // 部屋が無ければシグナリングサーバーがすぐ peer-unavailable を返す。返事はあるのに開かないのは回線（NAT）で止められている
         c.on('iceStateChanged',s=>{if(s==='failed'&&!done)fail('ice')});
         setTimeout(()=>{if(!done)fail('ice')},15000)}});
-    me.on('connection',c=>{if(!host||conns.size>=6){c.on('open',()=>c.close());return}wire(c)});
+    me.on('connection',c=>{if(!host||conns.size>=16){c.on('open',()=>c.close());return}wire(c)});
     me.on('error',e=>{const t=e&&e.type;fail(t==='unavailable-id'?'taken':t==='peer-unavailable'?'notfound':'net')});
     me.on('disconnected',()=>{if(!closed){try{me.reconnect()}catch(e){}}});
   });
 }
 const say=m=>{$('nMsg').textContent=m};
+/* ---- 部屋一覧 ----
+   部屋は「1号店」〜「10号店」の決まった番号。店長はその番号で PeerJS に登録する。
+   一覧は、それぞれの番号にちょっとだけつないで、店長が流している様子（名前・人数・営業中か）を1回受け取って切る。
+   無い部屋はシグナリングサーバーがすぐ「いない」と返す */
+const ROOMS=10,roomName=n=>n+'号店';
+let roomNo=0,specs=[],specNames=[],probeSeq=0;
+const STN=['本店','港','雷雨','からくり','練習'];
+function scanRooms(keepMsg){
+  const seq=++probeSeq,box=$('nRooms'),found={};if(!keepMsg)say('');
+  box.innerHTML='<p class="none">部屋をさがしています…</p>';
+  if(!window.Peer){box.innerHTML='<p class="none">通信の部品を読み込めませんでした</p>';return}
+  let pr;try{pr=new window.Peer(undefined,{debug:0,config:{iceServers:ICE}})}catch(e){return}
+  const draw=fin=>{
+    if(seq!==probeSeq)return;
+    const ns=Object.keys(found).map(Number).sort((a,b)=>a-b);
+    if(!ns.length){box.innerHTML=fin?'<p class="none">いま開いている部屋はありません。部屋をつくって友達を待とう！</p>':'<p class="none">部屋をさがしています…</p>';return}
+    box.textContent='';
+    for(const n of ns){const f=found[n],b=document.createElement('button');b.className='alt';
+      const t=document.createElement('span');t.textContent=`${roomName(n)}　${f.name}の店`;
+      const sm=document.createElement('small');sm.textContent=`${STN[f.stage]||''}・${(DIFF[f.diff]||DIFF[1]).name}　${f.cnt}/${MAXP}人${f.spec?`・観戦${f.spec}`:''}　${f.ph==='lobby'?(f.cnt>=MAXP?'満員（観戦で入る）':'入れます'):'営業中（観戦で入る）'}`;
+      b.append(t,sm);b.onclick=()=>joinRoom(n);box.append(b)}
+    if(!fin){const w=document.createElement('p');w.className='none';w.textContent='ほかの部屋もさがしています…';box.append(w)}
+  };
+  pr.on('error',()=>{});
+  pr.on('open',()=>{
+    if(seq!==probeSeq){pr.destroy();return}
+    for(let n=1;n<=ROOMS;n++){
+      const c=pr.connect(PREFIX+'room'+n,{reliable:true,serialization:'json'});
+      c.on('data',d=>{if(found[n]||!d||d.t!=='p'||!d.pr||d.pr.r!=='h'||!d.pr.s)return;const s=d.pr.s;
+        found[n]={name:clean(d.pr.n),cnt:(Array.isArray(s.sp)?s.sp:[]).filter(Boolean).length,spec:Array.isArray(s.sv)?s.sv.length:0,ph:s.ph,stage:s.sg|0,diff:s.df|0};
+        try{c.close()}catch(e){}draw(false)});
+      c.on('error',()=>{});
+    }
+  });
+  setTimeout(()=>{try{pr.destroy()}catch(e){}draw(true)},6000);
+}
+$('nScan').onclick=()=>scanRooms();
+// 部屋一覧を開いているあいだは、ときどき自動でさがし直す
+setInterval(()=>{if(!online&&!$('net').hidden&&!$('nScan').disabled)scanRooms(true)},15000);
 try{$('nName').value=localStorage.getItem('sushiName')||''}catch(e){}
-$('b4').onclick=()=>{show('net');say('');$('nName').focus()};
+$('b4').onclick=()=>{show('net');say('');scanRooms()};
 $('nBack').onclick=()=>show('title');
 function myName(){const n=clean($('nName').value);$('tName').value=n;try{localStorage.setItem('sushiName',n)}catch(e){}return n}
-function busy(b){['nHost','nJoin'].forEach(i=>$(i).disabled=b)}
+function busy(b){['nHost','nScan'].forEach(i=>$(i).disabled=b);[...$('nRooms').querySelectorAll('button')].forEach(x=>x.disabled=b)}
 async function openRoom(code,host){
   say('接続中…');busy(true);
   try{const r=await p2p(code,host);busy(false);say('');return r}
   catch(e){busy(false);const c=e&&e.code;if(c==='taken')return'taken';
-    say(c==='nolib'?'通信の部品を読み込めませんでした。ネットにつながっているか確かめてね':c==='notfound'?'その部屋が見つかりません。コードを確かめてね':c==='ice'?'お店は見つかったのに、回線の都合でつながりませんでした。別のWi-Fiやスマホの回線（テザリング）でためしてね':'つながりませんでした。もう一度ためしてね');return null}
+    say(c==='nolib'?'通信の部品を読み込めませんでした。ネットにつながっているか確かめてね':c==='notfound'?'その部屋はもう閉まっていました。部屋をさがし直してね':c==='ice'?'お店は見つかったのに、回線の都合でつながりませんでした。別のWi-Fiやスマホの回線（テザリング）でためしてね':'つながりませんでした。もう一度ためしてね');return null}
 }
 function findMe(r){const m=r.peers().find(p=>p.sameTab);if(m)myPeer=m.peer}
 
 // ---- ホスト ----
 $('nHost').onclick=async()=>{
-  const name=myName(),A='abcdefghjkmnpqrstuvwxyz23456789';let code='',r=null;
-  for(let t=0;t<3;t++){code='';for(let i=0;i<4;i++)code+=A[Math.floor(Math.random()*A.length)];r=await openRoom(code,true);if(r!=='taken')break}
-  if(!r||r==='taken'){if(r)say('つながりませんでした。もう一度ためしてね');return}
-  nr=r;online='host';mode=1;names=[name];slotPeers=[null];remote={};evs=[];custWho='r';custSlot=-1;
+  const name=myName();let n=0,r=null;probeSeq++;
+  for(n=1;n<=ROOMS;n++){r=await openRoom('room'+n,true);if(r!=='taken')break}
+  if(!r||r==='taken'){if(r)say('部屋が全部うまっています。少し待ってからためしてね');return}
+  nr=r;online='host';mode=1;names=[name];slotPeers=[null];remote={};evs=[];custWho='r';custSlot=-1;specs=[];specNames=[];roomNo=n;
   initWorld();players=[mk(0)];players[0].name=name;state='lobby';
-  $('lCode').textContent=code.toUpperCase();findMe(r);slotPeers[0]=myPeer;
+  $('lCode').textContent=roomName(n);findMe(r);slotPeers[0]=myPeer;
   r.onPeers(onPeersHost,()=>leaveOnline('接続が切れました'));
   refreshLobby();show('lobby');
 };
@@ -1465,20 +1507,32 @@ function onPeersHost(ch){
       // 客の人が押した注文（番号が新しいものだけ）
       if(i===custSlot&&state==='play'&&Array.isArray(pr.by))for(const a of pr.by){const s=+(a&&a[0])||0;if(s>custLastBuy){custLastBuy=s;if(a[1]==='W')walletUp(true);else buy(String(a[1]),true)}}
       continue}
-    const free=SLOTS.slice(1).find(k=>!slotPeers[k]);if(free===undefined)continue;
+    const sp=specs.find(x=>x.peer===p.peer);if(sp){sp.name=clean(pr.n);continue}
+    const free=SLOTS.slice(1).find(k=>!slotPeers[k]);
+    if(state!=='lobby'||free===undefined){specs.push({peer:p.peer,name:clean(pr.n)});changed=true;actor=null;fx('',`${clean(pr.n)} が観戦に来ました`,true);continue}
     changed=true;
     slotPeers[free]=p.peer;names[free]=clean(pr.n);
     const pl=mk(free);pl.remote=true;pl.peer=p.peer;pl.lastP=Math.floor(+pr.p||0);pl.name=names[free];players.push(pl);
     actor=null;fx('order',`${names[free]} が入店しました`,true);
   }
   for(const p of ch.left){
+    if(specs.some(x=>x.peer===p.peer)){specs=specs.filter(x=>x.peer!==p.peer);delete remote[p.peer];changed=true;continue}
     const i=slotPeers.indexOf(p.peer);if(i<=0)continue;
     actor=null;fx('',`${names[i]} が退店しました`,true);
     slotPeers[i]=null;names[i]='';delete remote[p.peer];players=players.filter(x=>x.slot!==i);
     if(custWho===i)custWho='r';
     if(i===custSlot){custSlot=-1;if(state==='play'&&!autoOrders){autoOrders=true;nextOrder=1;actor=null;fx('','お客さんが帰ったので、ここからはCPUが注文します',true)}}
   }
+  // ロビーで席が空いたら、待っている観戦の人を入れる
+  if(state==='lobby'&&specs.length&&promoteSpecs())buildPlayers();
+  specNames=specs.map(x=>x.name);
   if(changed)refreshLobby();
+}
+// 観戦の人を、空いている席へ順番に入れる（次の回から料理できる）
+function promoteSpecs(){
+  let n=0;
+  while(specs.length){const free=SLOTS.slice(1).find(k=>!slotPeers[k]);if(free===undefined)break;const s=specs.shift();slotPeers[free]=s.peer;names[free]=s.name;n++;actor=null;fx('order',`${s.name} が入店しました`,true)}
+  specNames=specs.map(x=>x.name);return n;
 }
 // 料理する人を並べ直す（客の人は厨房に入らない）
 function buildPlayers(){
@@ -1491,7 +1545,7 @@ function buildPlayers(){
   }
 }
 function hostRound(){
-  initWorld();
+  initWorld();promoteSpecs();
   custSlot=pickCust(SLOTS.filter(i=>i===0||slotPeers[i]));
   buildPlayers();
   const bq=custSlot>0&&(remote[slotPeers[custSlot]]||{}).by;custLastBuy=Array.isArray(bq)?Math.max(0,...bq.map(a=>+(a&&a[0])||0)):0;
@@ -1515,21 +1569,21 @@ function snap(){
     // お客さん：お客さん（自動か、だれが客か、コイン、財布、ボタンの待ち時間）と、ロビーの設定
     cu:[autoOrders?1:0,custSlot,Math.floor(coins),wlv,SHOPK.map(k=>+(cds[k]||0).toFixed(1))],cm:custMode,cw:custWho,wn:wantSlots(),
     // ステージ、からくり仕切りの開け閉め、点数の内訳
-    bs:beltStep,sg:stage,ly:ST().practice&&pmap?lay.join('')+pmap.join(''):'',gd:grid.flat().filter(c=>DOOR[c.t]).map(c=>c.op?1:0).join(''),bd:[bd.food,bd.tip,bd.set,bd.pen,bd.stage]};
+    sv:specNames,bs:beltStep,sg:stage,ly:ST().practice&&pmap?lay.join('')+pmap.join(''):'',gd:grid.flat().filter(c=>DOOR[c.t]).map(c=>c.op?1:0).join(''),bd:[bd.food,bd.tip,bd.set,bd.pen,bd.stage]};
 }
 
 // ---- 参加する人 ----
-$('nJoin').onclick=async()=>{
-  const code=$('nCode').value.trim().toLowerCase();
-  if(!/^[a-z0-9]{4}$/.test(code)){say('4文字のコードを入れてね');return}
-  const name=myName(),r=await openRoom(code,false);if(!r)return;
+async function joinRoom(n){
+  probeSeq++;
+  const name=myName(),r=await openRoom('room'+n,false);if(!r){scanRooms(true);return}
+  roomNo=n;specNames=[];
   nr=r;online='client';mode=1;seenHost=false;lastSObj=null;lastPh='';lastEv=-1;me=-1;local=null;pickSeq=0;lastSent='';iWant=false;buyQ=[];buySeq=0;
   initWorld();players=[];findMe(r);
   r.presence({r:'c',n:name,p:0,c:0}).catch(()=>{});
   r.onPeers(onPeersClient,()=>leaveOnline('接続が切れました'));
   say('お店を探しています…');
-  setTimeout(()=>{if(online==='client'&&!seenHost)leaveOnline('その部屋が見つかりません。コードを確かめてね')},8000);
-};
+  setTimeout(()=>{if(online==='client'&&!seenHost)leaveOnline('その部屋が見つかりませんでした。部屋をさがし直してね')},8000);
+}
 function onPeersClient(ch){
   const m=ch.peers.find(p=>p.sameTab);if(m)myPeer=m.peer;
   const h=ch.peers.find(p=>!p.sameTab&&p.presence&&p.presence.r==='h');
@@ -1552,6 +1606,7 @@ function applySnap(s){
     wlv=Math.min(WALLET.length-1,Math.max(0,s.cu[3]|0));const c=Array.isArray(s.cu[4])?s.cu[4]:[];SHOPK.forEach((k,i)=>cds[k]=+c[i]||0)}
   custMode=s.cm==='cpu'?'cpu':'human';custWho=Number.isInteger(s.cw)&&s.cw>=0&&s.cw<MAXP?s.cw:'r';
   hostWants=Array.isArray(s.wn)?s.wn.filter(Number.isInteger):[];
+  specNames=(Array.isArray(s.sv)?s.sv:[]).slice(0,16).map(x=>clean(x));
   for(const row of grid)for(const c of row)c.item=null;
   for(const a of Array.isArray(s.it)?s.it:[]){const c=grid[a[0]]&&grid[a[0]][a[1]];if(c&&!walkable(c)&&!DOOR[c.t])c.item=dec(a[2])}
   for(const a of Array.isArray(s.rk)?s.rk:[]){const c=grid[a[0]]&&grid[a[0]][a[1]];if(c&&COOKER[c.t]){c.st=C2ST[a[2]]||'idle';c.tm=+a[3]||0;c.sv=+a[4]||0}}
@@ -1585,8 +1640,7 @@ function applySnap(s){
     else if(ph==='result'){state='result';showResult()}
     else{state='lobby';show('lobby')}
   }
-  if(ph==='lobby'){$('lCode').textContent=$('nCode').value.trim().toUpperCase();refreshLobby()}
-  if(me<0&&slotPeers.filter(Boolean).length>=MAXP)leaveOnline('お店が満員でした（6人まで）');
+  if(ph==='lobby'){$('lCode').textContent=roomName(roomNo);refreshLobby()}
 }
 function clientStep(dt){
   belt+=dt;flash=Math.max(0,flash-dt);
@@ -1610,7 +1664,8 @@ function refreshLobby(){
     li.append(dot,document.createTextNode(slotPeers[i]?(names[i]||'職人')+(i===0?'（店長）':'')+(online==='client'&&i===me?'（あなた）':''):'空き'));ul.append(li);
   }
   const host=online==='host';$('lStart').hidden=!host;renderDiff();renderCust();renderStage();
-  $('lMsg').textContent=(host?(players.length>1?'みんなそろったら開店！':'友達の入店を待っています…（ひとりでも開店できます）'):'店長の開店を待っています…')
+  $('lSpec').hidden=!specNames.length;$('lSpec').textContent=specNames.length?`👀 観戦：${specNames.join('・')}（席が空いたら入れます）`:'';
+  $('lMsg').textContent=online==='client'&&me<0?'満員なので、観戦しながら席が空くのを待っています…':(host?(players.length>1?'みんなそろったら開店！':'友達の入店を待っています…（ひとりでも開店できます）'):'店長の開店を待っています…')
     +(custMode==='human'&&slotPeers.filter(Boolean).length<2?'　※ひとりのときは注文も料理も自分でします':'');
 }
 // お客さん：ロビーの「お客さん」設定。決めるのは店長、参加する人は「客をやりたい」で手をあげられる
@@ -1630,15 +1685,15 @@ $('lCust').onclick=e=>{const c=e.target.dataset&&e.target.dataset.c;if(!c||onlin
 $('lWho').onclick=e=>{const w=e.target.dataset&&e.target.dataset.w;if(w==null||online!=='host'||state!=='lobby')return;custWho=w==='r'?'r':+w;refreshLobby()};
 $('lWant').onclick=()=>{iWant=!iWant;if(nr)nr.presence({w:iWant?1:0}).catch(()=>{});renderCust()};
 async function leaveOnline(msg){
-  const r=nr;nr=null;online=null;players=[];
+  const r=nr;nr=null;online=null;players=[];specs=[];specNames=[];
   if(r)r.leave().catch(()=>{});
-  toTitle();if(msg){show('net');say(msg)}
+  toTitle();if(msg){show('net');say(msg);scanRooms(true)}
 }
 $('lLeave').onclick=()=>leaveOnline('');
 
 const GAME=['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter','Slash'];
 addEventListener('keydown',e=>{
-  if(e.target&&e.target.tagName==='INPUT'){if(e.code==='Enter'){if(e.target.id==='nCode')$('nJoin').click()}return}
+  if(e.target&&e.target.tagName==='INPUT')return;
   if(state==='play'&&GAME.includes(e.code))e.preventDefault();
   if(!online&&e.code==='Escape'&&state==='play'){state='pause';show('pause');return}
   if(!online&&e.code==='Escape'&&state==='pause'){state='play';show(null);return}
