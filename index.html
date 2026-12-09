@@ -1231,7 +1231,8 @@ $('dTitle').onclick=e=>{const d=e.target.dataset&&e.target.dataset.d;if(d==null)
 $('dLobby').onclick=e=>{const d=e.target.dataset&&e.target.dataset.d;if(d==null||online!=='host'||state!=='lobby')return;diff=prefDiff=+d;try{localStorage.setItem('sushiDiff',prefDiff)}catch(e){}renderDiff()};
 
 /* ---------- ランキング（この端末に保存。むずかしさ×遊び方ごとに上位10件をためて、表示は上位3位だけ） ---------- */
-const RK='sushiRank3';let rankDiff=prefDiff;
+// 2026-12-09 ランキングをリセット（前の記録は sushiRank3 に残してある。キーを戻せば元にもどる）
+const RK='sushiRank4';let rankDiff=prefDiff;
 function loadRank(){try{const o=JSON.parse(localStorage.getItem(RK)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return{}}}
 function addRank(cat,entry){
   const all=loadRank(),k=diff+'-'+cat,list=Array.isArray(all[k])?all[k]:[];
